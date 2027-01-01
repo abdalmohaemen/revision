@@ -1,44 +1,39 @@
 /**
- * sw.js — Service Worker لتطبيق «المراجعة» (v14)
- * - Network-First لجميع ملفات التطبيق (HTML / CSS / JS / Platforms) لمنع تداخل النسخ القديمة مع الجديدة نهائياً
- * - Cache-First لخطوط Google Fonts الخارجية فقط مع عمل أوفلاين 100%
+ * sw.js — Service Worker للعمل الكامل بدون إنترنت (v9)
+ * - استراتيجية Network-First لصفحة التنقل (index.html) لظهور تحديثات GitHub Pages فوراً من أول فتح
+ * - استراتيجية Stale-While-Revalidate للأصول الثابتة والخطوط للسرعة والعمل الأوفلاين 100%
  */
-const CACHE_NAME = 'al-murajaa-shell-v14';
-const V = '14';
+const CACHE_NAME = 'manasat-shell-v12';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  `./assets/css/tokens.css?v=${V}`,
-  `./assets/css/base.css?v=${V}`,
-  `./assets/css/animations.css?v=${V}`,
-  `./assets/css/components.css?v=${V}`,
-  `./assets/css/print.css?v=${V}`,
-  `./assets/js/config.js?v=${V}`,
-  `./assets/js/crypto.js?v=${V}`,
-  `./assets/js/storage.js?v=${V}`,
-  `./assets/js/auth.js?v=${V}`,
-  `./assets/js/spiritualData.js?v=${V}`,
-  `./assets/js/hashtags.js?v=${V}`,
-  `./assets/js/sessionTimer.js?v=${V}`,
-  `./assets/js/analytics.js?v=${V}`,
-  `./assets/js/githubSync.js?v=${V}`,
-  `./assets/js/pdfExport.js?v=${V}`,
-  `./assets/js/ui.js?v=${V}`,
-  `./assets/js/platformKernel.js?v=${V}`,
-  `./assets/js/app.js?v=${V}`,
-  `./platforms/goals2027.platform.js?v=${V}`,
-  `./platforms/dhunub.platform.js?v=${V}`,
-  `./platforms/shukr.platform.js?v=${V}`,
-  `./platforms/basira.platform.js?v=${V}`,
+  './assets/css/tokens.css',
+  './assets/css/base.css',
+  './assets/css/animations.css',
+  './assets/css/components.css',
+  './assets/css/print.css',
+  './assets/js/config.js',
+  './assets/js/crypto.js',
+  './assets/js/storage.js',
+  './assets/js/auth.js',
+  './assets/js/spiritualData.js',
+  './assets/js/hashtags.js',
+  './assets/js/sessionTimer.js',
+  './assets/js/analytics.js',
+  './assets/js/githubSync.js',
+  './assets/js/pdfExport.js',
+  './assets/js/ui.js',
+  './assets/js/platformKernel.js',
+  './assets/js/app.js',
+  './platforms/shukr.platform.js',
+  './platforms/basira.platform.js',
+  './platforms/goals2027.platform.js',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(CORE_ASSETS))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
   );
 });
 
@@ -58,10 +53,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.hostname === 'api.github.com') return;
 
-  // 1. جميع ملفات التطبيق على نفس النطاق: Network-First (تحديث فوري بلا تداخل كاش + تراجع أوفلاين آمن)
-  if (url.origin === self.location.origin) {
+  // صفحة الدخول الرئيسية والتنقل: Network-First لضمان وصول التحديثات فوراً مع تراجع أوفلاين فوري
+  if (url.origin === self.location.origin && (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html'))) {
     event.respondWith(
-      fetch(req, { cache: 'no-cache' })
+      fetch(req)
         .then((res) => {
           if (res && res.status === 200) {
             const clone = res.clone();
@@ -69,19 +64,17 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() =>
-          caches.match(req, { ignoreSearch: true }).then((hit) => {
-            if (hit) return hit;
-            if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
-            return new Response('', { status: 504 });
-          })
-        )
+        .catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
     );
     return;
   }
 
-  // 2. خطوط Google Fonts الخارجية: Cache-First مع تحديث خلفي
-  if (url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
+  // الأصول المحلية والخطوط: Stale-While-Revalidate
+  if (
+    url.origin === self.location.origin ||
+    url.hostname.includes('fonts.googleapis.com') ||
+    url.hostname.includes('fonts.gstatic.com')
+  ) {
     event.respondWith(
       caches.match(req).then((cached) => {
         const net = fetch(req)

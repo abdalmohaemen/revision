@@ -1,5 +1,5 @@
 /**
- * basira.platform.js — «منصة البصيرة وحفظ التجارب» (معمل تقطير الحكمة) — v1.4.0
+ * basira.platform.js — «منصة البصيرة وحفظ التجارب» (معمل تقطير الحكمة) — v1.2.0
  * منصة مستقلة بملف واحد لبيئة ManasatCore (استيراد مباشر من الرف الجانبي دون تعديل النواة)
  *
  * المرتكزات:
@@ -199,10 +199,10 @@
 
     _core.ui.setBottomNav(
       [
-        { id: 'lab', icon: '◈', label: 'المعمل', active: _activeTab === 'lab' },
-        { id: 'experiences', icon: '≡', label: 'التجارب', badge: _data.experiences.length || '', active: _activeTab === 'experiences' },
-        { id: 'codex', icon: '◇', label: 'الدستور', badge: rulesCount || '', active: _activeTab === 'codex' },
-        { id: 'capsules', icon: '○', label: 'الكبسولات', badge: readyCaps || '', active: _activeTab === 'capsules' },
+        { id: 'lab', icon: '⚗️', label: 'المعمل', active: _activeTab === 'lab' },
+        { id: 'experiences', icon: '📜', label: 'التجارب', badge: _data.experiences.length || '', active: _activeTab === 'experiences' },
+        { id: 'codex', icon: '⚖️', label: 'الدستور', badge: rulesCount || '', active: _activeTab === 'codex' },
+        { id: 'capsules', icon: '⏳', label: 'الكبسولات', badge: readyCaps || '', active: _activeTab === 'capsules' },
       ],
       (tabId) => {
         _activeTab = tabId;
@@ -671,7 +671,7 @@
     const tagEl = _host.querySelector('#bs-maxim-tag');
     const txtEl = _host.querySelector('#bs-maxim-text');
     const srcEl = _host.querySelector('#bs-maxim-source');
-    const typeLbl = item.type === 'quran' ? 'قرآن كريم' : item.type === 'hadith' ? 'أثر وحكمة' : 'شذرة بصيرة';
+    const typeLbl = item.type === 'quran' ? '📖 قرآن كريم' : item.type === 'hadith' ? '✨ أثر وحكمة' : '🧭 شذرة بصيرة';
     if (tagEl) tagEl.textContent = `${typeLbl} • ${item.themeLabel}`;
     if (txtEl) txtEl.textContent = item.text;
     if (srcEl) srcEl.textContent = item.source;
@@ -1158,7 +1158,7 @@
 
     const maxim = allMaxims().find((x) => x.id === _maximId) || pickDailyMaxim();
     _maximId = maxim.id;
-    const typeLbl = maxim.type === 'quran' ? 'قرآن كريم' : maxim.type === 'hadith' ? 'أثر وحكمة' : 'شذرة بصيرة';
+    const typeLbl = maxim.type === 'quran' ? '📖 قرآن كريم' : maxim.type === 'hadith' ? '✨ أثر وحكمة' : '🧭 شذرة بصيرة';
 
     const savedExpDraft = _core.storage.loadDraft('exp');
     const hasExpDraft = Boolean(savedExpDraft && (savedExpDraft.title || savedExpDraft.situation || savedExpDraft.insight));
@@ -1171,26 +1171,32 @@
 
     if (_activeTab === 'lab') {
       const domChips = DOMAINS.map(
-        (dm) => `<button type="button" class="choice-pill ${_quickDomain === dm.id ? 'selected' : ''}" data-bs-quick-dom="${dm.id}">${esc(dm.label)}</button>`
+        (dm) => `<button type="button" class="choice-pill ${_quickDomain === dm.id ? 'selected' : ''}" data-bs-quick-dom="${dm.id}">${dm.icon} ${esc(dm.label)}</button>`
       ).join('');
       const recentExps = _data.experiences.slice(0, 3).map(renderExperienceCard).join('');
 
       tabBody = `
-        <div class="stack" style="gap:0.8rem;">
+        <div class="stack">
           ${
             readyCaps.length > 0
-              ? `<div class="utility-row" style="border-color:var(--accent-gold-border);">
-                   <span class="text-xs"><strong>كبسولة جاهزة للفتح:</strong> «${esc(readyCaps[0].title)}»</span>
-                   <button type="button" class="btn btn-sm btn-gold" data-bs-open-cap="${esc(readyCaps[0].id)}">فتح الآن</button>
+              ? `<div class="bs-ready-cap-banner">
+                   <div>
+                     <div style="font-weight:700;font-size:var(--text-sm);">⏳ لديك ${readyCaps.length} كبسولة زمنية حان موعد فتحها!</div>
+                     <div class="text-xs text-secondary">«${esc(readyCaps[0].title)}» — افتحها الآن واقرأ ما كتبته لنفسك سابقاً</div>
+                   </div>
+                   <button type="button" class="btn btn-sm btn-gold" data-bs-open-cap="${esc(readyCaps[0].id)}">🔓 فتح الكبسولة</button>
                  </div>`
               : ''
           }
 
           ${
             hasExpDraft
-              ? `<div class="utility-row" style="border-color:var(--accent-primary-border);">
-                   <span class="text-xs"><strong>مسودة تجربة:</strong> «${esc((savedExpDraft.title || savedExpDraft.insight || savedExpDraft.situation || '').slice(0, 42))}»</span>
-                   <div class="flex-row" style="gap:0.3rem;">
+              ? `<div class="draft-recovery-banner">
+                   <div style="min-width:0;">
+                     <div style="font-weight:700;font-size:var(--text-sm);">⚗️ لديك مسودة تجربة قيد التقطير</div>
+                     <div class="text-xs text-secondary">«${esc((savedExpDraft.title || savedExpDraft.insight || savedExpDraft.situation || '').slice(0, 48))}»</div>
+                   </div>
+                   <div class="flex-row">
                      <button type="button" class="btn btn-sm btn-primary" id="bs-resume-exp-draft">استكمال</button>
                      <button type="button" class="btn btn-sm btn-ghost" id="bs-discard-exp-draft">مسح</button>
                    </div>
@@ -1198,59 +1204,86 @@
               : ''
           }
 
-          <!-- 1. الشذرة التحريرية + المؤشرات الموحّدة + شريط الاستحضار -->
-          <div class="editorial-quote">
-            <div class="editorial-quote-head">
-              <span id="bs-maxim-tag">${typeLbl} · ${esc(maxim.themeLabel)}</span>
-              <button type="button" id="bs-next-maxim-btn" class="btn btn-sm btn-ghost" style="min-height:24px;padding:0 0.4rem;">↻</button>
+          <!-- بطاقة شذرة البصيرة -->
+          <article class="card bs-maxim-hero">
+            <div class="flex-between">
+              <span id="bs-maxim-tag" class="bs-indigo-tag">${typeLbl} • ${esc(maxim.themeLabel)}</span>
+              <button type="button" id="bs-next-maxim-btn" class="btn btn-sm btn-ghost">شذرة أخرى ↻</button>
             </div>
-            <p id="bs-maxim-text" class="editorial-quote-text">${esc(maxim.text)}</p>
-            <div id="bs-maxim-source" class="editorial-quote-src">${esc(maxim.source)}</div>
+            <p id="bs-maxim-text" class="spiritual-text">${esc(maxim.text)}</p>
+            <div id="bs-maxim-source" class="spiritual-source">${esc(maxim.source)}</div>
+          </article>
+
+          <!-- شريط استحضار قاعدة من أرشيفك + بدء تقطير -->
+          <div class="bs-recall-banner">
+            <div class="flex-between">
+              <div>
+                <div style="font-weight:700;font-size:var(--text-base);">🧭 استحضار من دستورك الشخصي</div>
+                <div class="text-xs text-secondary">
+                  ${rulesCount > 0 ? `لديك ${rulesCount} بصيرة وقاعدة مقطّرة — استدعِ واحدة قبل اتخاذ قرار أو عند الحيرة` : 'قطّر أول تجربة مررت بها لتبني دستورك الشخصي من الحكمة العملية'}
+                </div>
+              </div>
+              <div class="flex-row">
+                <button type="button" id="bs-recall-rule-btn" class="btn btn-sm btn-secondary">استحضار قاعدة 🧭</button>
+                <button type="button" id="bs-open-new-exp-hero" class="btn btn-sm btn-primary">+ تقطير تجربة</button>
+              </div>
+            </div>
+            ${
+              _recalledRule
+                ? `<div class="bs-recalled-card anim-fade-up">
+                     <div class="flex-between" style="margin-bottom:0.3rem;">
+                       <strong style="color:var(--accent-primary);">${getDomainObj(_recalledRule.domain).icon} ${esc(_recalledRule.title)}</strong>
+                       <button type="button" id="bs-close-recall-btn" class="btn btn-sm btn-ghost" style="min-height:26px;">✕</button>
+                     </div>
+                     ${_recalledRule.insight ? `<p class="bs-distilled-quote" style="margin:0.3rem 0;">«${esc(_recalledRule.insight)}»</p>` : ''}
+                     ${_recalledRule.rule ? `<div class="text-xs text-secondary"><strong>القاعدة:</strong> ${esc(_recalledRule.rule)}</div>` : ''}
+                   </div>`
+                : ''
+            }
           </div>
 
-          <div class="kpi-strip">
-            <div class="kpi-cell"><span class="kpi-cell-val accent">${_data.experiences.length}</span><span class="kpi-cell-lbl">التجارب</span></div>
-            <div class="kpi-cell"><span class="kpi-cell-val gold">${lawsCount}</span><span class="kpi-cell-lbl">قواعد راسخة</span></div>
-            <div class="kpi-cell"><span class="kpi-cell-val success">${totalVerifications}</span><span class="kpi-cell-lbl">إثبات الواقع</span></div>
-            <div class="kpi-cell"><span class="kpi-cell-val">${_data.capsules.length}</span><span class="kpi-cell-lbl">الكبسولات</span></div>
-          </div>
-
-          <div class="utility-row">
-            <span class="text-xs text-secondary"><strong>الدستور الشخصي</strong> (${rulesCount} بصيرة وقاعدة)</span>
-            <div class="flex-row" style="gap:0.35rem;">
-              <button type="button" id="bs-recall-rule-btn" class="btn btn-sm btn-secondary">استحضار قاعدة</button>
-              <button type="button" id="bs-open-new-exp-hero" class="btn btn-sm btn-primary">+ تقطير تجربة</button>
+          <!-- 4 مؤشرات -->
+          <div class="grid grid-4">
+            <div class="card stat-card stat-accent-emerald">
+              <span class="stat-label">التجارب المقطّرة</span>
+              <span class="stat-value">${_data.experiences.length}</span>
+              <span class="stat-meta">في ديوان البصيرة</span>
+            </div>
+            <div class="card stat-card stat-accent-gold">
+              <span class="stat-label">قواعد راسخة 💎</span>
+              <span class="stat-value">${lawsCount}</span>
+              <span class="stat-meta">من أصل ${rulesCount} بصيرة</span>
+            </div>
+            <div class="card stat-card stat-accent-success">
+              <span class="stat-label">إثباتات الواقع</span>
+              <span class="stat-value">${totalVerifications}</span>
+              <span class="stat-meta">مرّة أثبتتها التجربة</span>
+            </div>
+            <div class="card stat-card stat-accent-info">
+              <span class="stat-label">الكبسولات الزمنية</span>
+              <span class="stat-value">${_data.capsules.length}</span>
+              <span class="stat-meta">${readyCaps.length > 0 ? `${readyCaps.length} جاهزة للفتح` : 'رسائل للمستقبل'}</span>
             </div>
           </div>
 
-          ${
-            _recalledRule
-              ? `<div class="card anim-fade-up" style="border-inline-start:2px solid var(--accent-primary);">
-                   <div class="flex-between" style="margin-bottom:0.3rem;">
-                     <strong style="color:var(--accent-primary);font-size:var(--text-sm);">${esc(_recalledRule.title)}</strong>
-                     <button type="button" id="bs-close-recall-btn" class="btn btn-sm btn-ghost" style="min-height:24px;">✕</button>
-                   </div>
-                   ${_recalledRule.insight ? `<p class="editorial-quote-text" style="font-size:var(--text-lg);margin:0.25rem 0;">«${esc(_recalledRule.insight)}»</p>` : ''}
-                   ${_recalledRule.rule ? `<div class="text-xs text-secondary"><strong>القاعدة:</strong> ${esc(_recalledRule.rule)}</div>` : ''}
-                 </div>`
-              : ''
-          }
-
-          <!-- 2. تقطير بصيرة سريعة -->
-          <form id="bs-quick-insight-form" class="card stack" style="gap:0.65rem;">
-            <div class="capture-row">
-              <input type="text" id="bs-quick-insight-input" class="input" placeholder="اكتب جملة البصيرة أو القاعدة المستنتجة اليوم..." autocomplete="off" />
-              <button type="submit" class="btn btn-sm btn-primary">حفظ</button>
+          <!-- تقطير خاطف لقاعدة أو بصيرة في 5 ثوانٍ -->
+          <form id="bs-quick-insight-form" class="card stack" style="gap:0.8rem;">
+            <div class="flex-between">
+              <h3 class="card-title" style="font-size:var(--text-base);">⚡ تقطير بصيرة سريعة</h3>
+              <span class="text-xs text-muted">تُحفظ فوراً في ديوانك ودستورك</span>
+            </div>
+            <div class="todo-add-row">
+              <input type="text" id="bs-quick-insight-input" class="input" placeholder="اكتب جملة البصيرة أو القاعدة التي استنتجتها اليوم..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary">حفظ</button>
             </div>
             <div class="choice-grid">${domChips}</div>
           </form>
 
-          <!-- 3. أحدث التجارب المقطّرة -->
           ${
             recentExps
-              ? `<div class="stack" style="gap:0.55rem;">
-                   <div class="section-heading-row">
-                     <h3 class="section-heading">أحدث التجارب المقطّرة</h3>
+              ? `<div class="stack" style="gap:0.7rem;">
+                   <div class="flex-between">
+                     <h3 style="margin:0;font-size:var(--text-base);">أحدث التجارب المقطّرة</h3>
                      <button type="button" class="btn btn-sm btn-ghost" data-bs-tab="experiences">ديوان التجارب ←</button>
                    </div>
                    ${recentExps}
@@ -1367,7 +1400,7 @@
         <div class="stack">
           <div class="card card-soft flex-between">
             <div>
-              <h2 class="card-title" style="font-size:var(--text-lg);">الكبسولات (${_data.capsules.length})</h2>
+              <h2 class="card-title" style="font-size:var(--text-lg);">⏳ الكبسولات الزمنية (${_data.capsules.length})</h2>
               <p class="card-subtitle">رسائل مختومة إلى نفسك المستقبلية لتشهد تحوّل وعيك بمرور الشهور والسنوات</p>
             </div>
             <button type="button" id="bs-open-new-cap-btn" class="btn btn-primary">+ ختم كبسولة جديدة</button>
@@ -1388,10 +1421,10 @@
 
     _host.innerHTML = `
       <div class="bs-tabs-bar">
-        <button type="button" class="nav-tab ${_activeTab === 'lab' ? 'active' : ''}" data-bs-tab="lab">المعمل</button>
-        <button type="button" class="nav-tab ${_activeTab === 'experiences' ? 'active' : ''}" data-bs-tab="experiences">التجارب <span class="tab-badge">${_data.experiences.length}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'codex' ? 'active' : ''}" data-bs-tab="codex">الدستور <span class="tab-badge">${rulesCount}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'capsules' ? 'active' : ''}" data-bs-tab="capsules">الكبسولات ${readyCaps.length > 0 ? `<span class="tab-badge">${readyCaps.length}</span>` : ''}</button>
+        <button type="button" class="nav-tab ${_activeTab === 'lab' ? 'active' : ''}" data-bs-tab="lab">⚗️ المعمل</button>
+        <button type="button" class="nav-tab ${_activeTab === 'experiences' ? 'active' : ''}" data-bs-tab="experiences">📜 ديوان التجارب <span class="tab-badge">${_data.experiences.length}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'codex' ? 'active' : ''}" data-bs-tab="codex">⚖️ دستور القواعد <span class="tab-badge">${rulesCount}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'capsules' ? 'active' : ''}" data-bs-tab="capsules">⏳ الكبسولات الزمنية ${readyCaps.length > 0 ? `<span class="tab-badge">${readyCaps.length}</span>` : ''}</button>
       </div>
       ${tabBody}
     `;
@@ -1811,10 +1844,10 @@
      ======================================================================== */
   const BasiraPlatform = {
     id: 'basira',
-    name: 'البصيرة',
+    name: 'منصة البصيرة',
     subtitle: 'حفظ التجارب ومعمل تقطير الحكمة',
-    icon: '◈',
-    version: '1.4.0',
+    icon: '🧭',
+    version: '1.2.0',
     accent: '#3A5284',
     accentHover: '#2C416C',
     accentDark: '#7C9CE0',
@@ -1836,9 +1869,9 @@
         [data-platform="basira"] .bs-tabs-bar { display: none; }
       }
       [data-platform="basira"] .bs-maxim-hero {
-        background: var(--bg-surface);
+        background: linear-gradient(135deg, var(--bg-surface) 0%, var(--accent-primary-soft) 100%);
         border: 1px solid var(--accent-primary-border);
-        border-inline-start: 2px solid var(--accent-primary);
+        border-inline-start: 4px solid var(--accent-primary);
       }
       [data-platform="basira"] .bs-indigo-tag {
         display: inline-flex;
@@ -1854,7 +1887,7 @@
       }
       [data-platform="basira"] .bs-recall-banner,
       [data-platform="basira"] .bs-ready-cap-banner {
-        background: var(--bg-surface);
+        background: linear-gradient(135deg, var(--accent-primary-soft), var(--bg-surface));
         border: 1px solid var(--accent-primary-border);
         border-radius: var(--radius-lg);
         padding: 1rem 1.1rem;
@@ -1873,7 +1906,7 @@
       [data-platform="basira"] .bs-recalled-card {
         background: var(--bg-surface);
         border: 1px solid var(--accent-primary-border);
-        border-inline-start: 2px solid var(--accent-primary);
+        border-inline-start: 4px solid var(--accent-primary);
         border-radius: var(--radius-md);
         padding: 0.85rem 1rem;
       }
@@ -2086,7 +2119,7 @@
       const eToday = data.experiences.filter((e) => (e.date || core.time.toLocalYMD(new Date(e.createdAt))) === todayYMD).length;
       const cToday = data.capsules.filter((c) => core.time.toLocalYMD(new Date(c.createdAt)) === todayYMD).length;
       const total = eToday + cToday;
-      return { label: 'البصيرة', done: total > 0, count: total };
+      return { label: 'بصيرة اليوم', done: total > 0, count: total };
     },
 
     search(core, normQuery) {

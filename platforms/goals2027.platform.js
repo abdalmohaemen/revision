@@ -1,5 +1,5 @@
 /**
- * goals2027.platform.js — «منصة أهداف 2027» (v1.5.0)
+ * goals2027.platform.js — «منصة أهداف 2027» (v1.3.0)
  * - واجهة فائقة النظافة: الأهداف في أعلى الشاشة مباشرةً + السؤال اليومي التفاعلي + «☑️ مهمات اليوم»
  * - إدخال يدوي سريع للوقت (بلا أي مؤقتات/جلسات تركيز مشتّتة)
  * - أهداف فرعية احترافية داخل كل هدف رئيسي بمدى زمني حتى 60 ساعة مع محرر كامل وشريط تقدم لكل هدف فرعي
@@ -309,7 +309,7 @@
   let _editingTodayTaskId = null;
 
   // حالة بطاقة «أنجزت إيه النهاردة؟» التفاعلية
-  let _checkinDisplay = 'minimized'; // 'auto' | 'open' | 'minimized'
+  let _checkinDisplay = 'auto'; // 'auto' | 'open' | 'minimized'
   let _checkinStep = 'ask'; // 'ask' | 'work' | 'waste' | 'other' | 'done'
   let _ciGoalId = '';
   let _ciTaskId = '';
@@ -365,10 +365,10 @@
 
     _core.ui.setBottomNav(
       [
-        { id: 'today', icon: '◎', label: 'اليوم', active: _activeTab === 'today' },
-        { id: 'goals', icon: '△', label: 'الأهداف', badge: activeGoalsCount || '', active: _activeTab === 'goals' },
-        { id: 'diary', icon: '≡', label: 'يومياتي', badge: todayStats.logs.length || '', active: _activeTab === 'diary' },
-        { id: 'tracking', icon: '↗', label: 'التتبّع', active: _activeTab === 'tracking' },
+        { id: 'today', icon: '🎯', label: 'اليوم', active: _activeTab === 'today' },
+        { id: 'goals', icon: '🏔️', label: 'الأهداف', badge: activeGoalsCount || '', active: _activeTab === 'goals' },
+        { id: 'diary', icon: '📓', label: 'يومياتي', badge: todayStats.logs.length || '', active: _activeTab === 'diary' },
+        { id: 'tracking', icon: '📈', label: 'التتبّع', active: _activeTab === 'tracking' },
       ],
       (tabId) => {
         _activeTab = tabId;
@@ -1026,7 +1026,7 @@
       <section class="card g27-today-tasks-card">
         <div class="flex-between" style="margin-bottom:0.55rem;">
           <div class="flex-row" style="gap:0.45rem;">
-            <strong style="font-size:var(--text-sm);">مهمات اليوم</strong>
+            <strong style="font-size:var(--text-base);">☑️ مهمات اليوم</strong>
             <span id="g27-today-tasks-badge" class="g27-pct-pill">${done}/${tasks.length}</span>
           </div>
           ${
@@ -1067,28 +1067,32 @@
     const esc = _core.ui.escapeHTML;
     const pil = getPillarObj(g.pillar);
     const st = computeGoalStats(g, _data.logs);
-    const statusTxt = g.status === 'completed' ? 'مكتمل' : g.status === 'paused' ? 'مؤجّل' : getQuarterLabel(g.quarter);
+    const statusCls = g.status === 'completed' ? 'badge-repented' : g.status === 'paused' ? 'badge-neutral' : 'badge-reviewing';
+    const statusTxt = g.status === 'completed' ? '✓ مكتمل' : g.status === 'paused' ? 'مؤجّل' : getQuarterLabel(g.quarter);
 
     return `
       <article class="g27-goal-card ${g.status === 'completed' ? 'is-completed' : ''}" data-g27-open-goal="${esc(g.id)}" role="button" tabindex="0">
-        <div class="flex-between" style="margin-bottom:0.25rem;gap:0.4rem;">
-          <span class="text-xs text-muted">${esc(pil.label)} · ${esc(statusTxt)}</span>
-          <div class="flex-row" style="gap:0.35rem;">
-            <span class="text-xs tabular" style="font-weight:700;color:var(--accent-primary);">${st.progress}%</span>
-            <button type="button" class="g27-quick-log-icon" data-g27-ci-from-goal="${esc(g.id)}" title="تسجيل وقت على هذا الهدف">+</button>
+        <div class="flex-between" style="margin-bottom:0.35rem;gap:0.4rem;">
+          <div class="flex-row" style="gap:0.3rem;">
+            <span class="badge badge-neutral">${pil.icon} ${esc(pil.label)}</span>
+            <span class="badge ${statusCls}">${esc(statusTxt)}</span>
+          </div>
+          <div class="flex-row" style="gap:0.3rem;">
+            <span class="g27-pct-pill">${st.progress}%</span>
+            <button type="button" class="g27-quick-log-icon" data-g27-ci-from-goal="${esc(g.id)}" title="سجّل إنجاز اليوم على هذا الهدف">⚡</button>
           </div>
         </div>
 
-        <h3 class="g27-goal-title">${esc(g.title)}</h3>
+        <h3 class="g27-goal-title">${g.pinned ? '📌 ' : ''}${esc(g.title)}</h3>
         ${g.why ? `<p class="g27-goal-why">${esc(g.why)}</p>` : ''}
 
-        <div class="g27-clean-track" style="height:4px;margin:0.55rem 0 0.45rem;">
+        <div class="g27-clean-track" style="margin:0.55rem 0 0.45rem;">
           <div class="g27-clean-fill" style="width:${st.progress}%;"></div>
         </div>
 
-        <div class="flex-between text-xs text-muted tabular">
-          <span>${st.doneTasks}/${st.tasksCount} فرعي · ${formatMinutes(st.loggedMinutes)}${g.targetHours ? ` / ${g.targetHours} س` : ''}</span>
-          <span style="color:var(--text-secondary);">التفاصيل ←</span>
+        <div class="flex-between text-xs text-muted">
+          <span>☑️ ${st.doneTasks}/${st.tasksCount} هدف فرعي • ⏱️ ${formatMinutes(st.loggedMinutes)}${g.targetHours ? ` / ${g.targetHours} س` : ''}</span>
+          <span style="color:var(--accent-primary);font-weight:700;">الخطة والأهداف الفرعية ←</span>
         </div>
       </article>`;
   }
@@ -1593,13 +1597,14 @@
   function renderInteractiveCheckinCard(todayStats, activeGoals) {
     const esc = _core.ui.escapeHTML;
     const hasLoggedToday = todayStats.logs.length > 0;
-    const isExpanded = _checkinDisplay === 'open';
+    const isExpanded = _checkinDisplay === 'open' || (_checkinDisplay === 'auto' && !hasLoggedToday);
 
     if (!isExpanded) {
       return `
         <button type="button" id="g27-ci-reopen-bar" class="g27-ci-collapsed-bar">
           <span class="flex-row" style="gap:0.45rem;">
-            <span style="font-weight:600;">${hasLoggedToday ? 'أنجزت حاجة تانية النهاردة؟' : 'أنجزت إيه النهاردة؟'}</span>
+            <span>✨</span>
+            <span style="font-weight:700;">${hasLoggedToday ? 'أنجزت حاجة تانية النهاردة؟' : 'أنجزت إيه النهاردة؟'}</span>
           </span>
           <span class="g27-pct-pill">+ تسجيل سريع</span>
         </button>`;
@@ -1765,7 +1770,8 @@
       <section id="g27-checkin-card" class="g27-checkin-card">
         <div class="flex-between" style="margin-bottom:0.65rem;">
           <div class="flex-row" style="gap:0.4rem;">
-            <strong style="font-size:var(--text-sm);">أنجزت إيه النهاردة؟</strong>
+            <span>✨</span>
+            <strong style="font-size:var(--text-base);">أنجزت إيه النهاردة؟</strong>
           </div>
           <button type="button" id="g27-ci-minimize" class="btn btn-sm btn-ghost" style="min-height:28px;padding:0.15rem 0.5rem;">لاحقاً ✕</button>
         </div>
@@ -1789,45 +1795,49 @@
 
     return `
       <div class="stack" style="gap:0.85rem;">
-        <!-- شريط حالة 2027 الهادئ في سطر واحد -->
-        <section class="card" style="padding:0.78rem 0.95rem;">
-          <div class="flex-between" style="margin-bottom:0.42rem;">
-            <span class="text-xs tabular" style="color:var(--text-primary);font-weight:700;">2027 · باقي ${yr.daysLeft} يوم · إنجاز ${overallPct}%</span>
-            <span class="text-xs tabular text-muted">${streak > 0 ? `سلسلة ${streak} يوم · ` : ''}${daySt.score} نقطة</span>
-          </div>
-          <div class="g27-clean-track" style="height:3px;margin-bottom:0.5rem;">
-            <div class="g27-clean-fill" style="width:${overallPct}%;"></div>
-          </div>
-          <div class="flex-between text-xs tabular" style="gap:0.4rem;flex-wrap:wrap;">
-            <div class="flex-row" style="gap:0.65rem;">
-              <span style="color:var(--status-success);font-weight:600;">مُثمر: ${formatMinutes(daySt.workMin)}</span>
-              <span style="color:var(--status-danger);font-weight:600;">ضائع: ${formatMinutes(daySt.wasteMin)}</span>
+        <section class="g27-top-strip">
+          <div class="g27-strip-row">
+            <span class="g27-strip-year">🎯 2027 • باقي <strong>${yr.daysLeft}</strong> يوم</span>
+            <div class="flex-row" style="gap:0.35rem;">
+              <span class="g27-streak-badge" style="padding:0.16rem 0.55rem;">🔥 ${streak}</span>
+              <span class="g27-pct-pill">${daySt.score} نقطة</span>
             </div>
-            <button type="button" id="g27-cycle-target-btn" class="text-xs text-muted" style="font-weight:600;" title="اضغط لتغيير هدف اليوم">هدف اليوم: ${formatMinutes(daySt.target)} ↻</button>
+          </div>
+          <div class="g27-strip-bars">
+            <span class="text-xs text-muted">انقضى ${yr.elapsedPct}%</span>
+            <div class="g27-clean-track" style="flex:1;">
+              <div class="g27-clean-fill" style="width:${overallPct}%;"></div>
+            </div>
+            <span class="text-xs" style="font-weight:700;color:var(--accent-primary);">إنجازك ${overallPct}%</span>
+          </div>
+          <div class="g27-strip-metrics">
+            <span class="g27-stat-pill good">✓ مُثمر: <strong>${formatMinutes(daySt.workMin)}</strong></span>
+            <span class="g27-stat-pill bad">⏳ ضائع: <strong>${formatMinutes(daySt.wasteMin)}</strong></span>
+            <button type="button" id="g27-cycle-target-btn" class="g27-stat-pill neutral" title="اضغط لتغيير هدف التركيز اليومي">🎯 هدف اليوم: ${formatMinutes(daySt.target)}</button>
           </div>
         </section>
 
-        <!-- الأهداف في الواجهة مباشرة -->
-        <section class="stack" style="gap:0.55rem;">
-          <div class="section-heading-row">
-            <h2 class="section-heading">أهداف 2027 (${activeGoals.length})</h2>
-            <button type="button" class="btn btn-sm btn-primary" id="g27-today-add-goal">+ هدف</button>
+        <section class="stack" style="gap:0.6rem;">
+          <div class="flex-between">
+            <h2 style="margin:0;font-size:var(--text-base);">🏔️ أهدافي في 2027 (${activeGoals.length})</h2>
+            <button type="button" class="btn btn-sm btn-primary" id="g27-today-add-goal">+ هدف جديد</button>
           </div>
           ${
             activeGoals.length > 0
-              ? `<div class="grid grid-2" style="gap:0.65rem;">${activeGoals.map(renderGoalCard).join('')}</div>`
-              : `<div class="empty-state" style="padding:1.4rem 1rem;">
-                   <p style="font-weight:700;margin-bottom:0.3rem;">ابدأ بوضع أهدافك لعام 2027</p>
-                   <p class="text-xs text-muted" style="margin-bottom:0.8rem;">تظهر جميع أهدافك هنا مباشرة لتبقى أمام عينيك يومياً.</p>
-                   <button type="button" class="btn btn-sm btn-primary" id="g27-empty-today-goal">+ إضافة أول هدف</button>
+              ? `<div class="grid grid-2" style="gap:0.7rem;">${activeGoals.map(renderGoalCard).join('')}</div>`
+              : `<div class="empty-state" style="padding:1.6rem 1rem;">
+                   <div class="empty-state-icon">🏔️</div>
+                   <p style="font-weight:700;margin-bottom:0.35rem;">ابدأ بوضع أهدافك لعام 2027</p>
+                   <p class="text-sm text-muted" style="margin-bottom:0.9rem;">ستظهر جميع أهدافك هنا في الواجهة مباشرةً لتبقى أمام عينيك يومياً.</p>
+                   <button type="button" class="btn btn-primary" id="g27-empty-today-goal">+ إضافة أول هدف لـ 2027</button>
                  </div>`
           }
         </section>
 
-        <!-- مهمات اليوم -->
+        <!-- مهمات اليوم (بديل جلسات التركيز) -->
         ${renderTodayTasksCard(todayYMD, activeGoals)}
 
-        <!-- شريط التسجيل اليومي التفاعلي -->
+        <!-- السؤال التفاعلي التلقائي -->
         ${renderInteractiveCheckinCard(daySt, activeGoals)}
       </div>`;
   }
@@ -1860,7 +1870,7 @@
     return `
       <div class="stack" style="gap:0.75rem;">
         <div class="flex-between" style="padding:0.15rem 0;">
-          <h2 class="section-heading" style="font-size:var(--text-base);">أهداف 2027 (${filtered.length})</h2>
+          <h2 style="margin:0;font-size:var(--text-lg);">🏔️ أهداف 2027 (${filtered.length})</h2>
           <div class="flex-row" style="gap:0.4rem;">
             <button type="button" id="g27-toggle-gfilters" class="btn btn-sm ${hasActiveFilter || _goalsFiltersOpen ? 'btn-gold' : 'btn-secondary'}">
               تصفية${hasActiveFilter ? ' ●' : ''} ${_goalsFiltersOpen ? '▴' : '▾'}
@@ -2274,7 +2284,7 @@
       <div class="stack">
         <div class="card card-soft flex-between">
           <div>
-            <h2 class="card-title">التتبّع والتحليل</h2>
+            <h2 class="card-title" style="font-size:var(--text-lg);">📈 التتبّع والتحليل لـ 2027</h2>
             <p class="card-subtitle">خريطة وقتك عبر الأهداف والهاشتاجات (المُثمر مقابل الضائع)</p>
           </div>
           <div class="flex-row" style="gap:0.3rem;">
@@ -2285,11 +2295,27 @@
           </div>
         </div>
 
-        <div class="kpi-strip">
-          <div class="kpi-cell"><span class="kpi-cell-val accent">${formatMinutes(totalWorkMin)}</span><span class="kpi-cell-lbl">وقت مُثمر</span></div>
-          <div class="kpi-cell"><span class="kpi-cell-val danger">${formatMinutes(totalWasteMin)}</span><span class="kpi-cell-lbl">وقت ضائع</span></div>
-          <div class="kpi-cell"><span class="kpi-cell-val success">${focusRatio}%</span><span class="kpi-cell-lbl">التركيز</span></div>
-          <div class="kpi-cell"><span class="kpi-cell-val gold">${wonDays}</span><span class="kpi-cell-lbl">أيام الانتصار</span></div>
+        <div class="grid grid-4">
+          <div class="card stat-card stat-accent-emerald">
+            <span class="stat-label">الوقت المُثمر</span>
+            <span class="stat-value" style="font-size:calc(1.38rem * var(--font-scale));">${formatMinutes(totalWorkMin)}</span>
+            <span class="stat-meta">عمل فعلي على أهدافك</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">الوقت الضائع</span>
+            <span class="stat-value" style="font-size:calc(1.38rem * var(--font-scale));color:var(--status-danger);">${formatMinutes(totalWasteMin)}</span>
+            <span class="stat-meta">تشتّت وتسويف</span>
+          </div>
+          <div class="card stat-card stat-accent-success">
+            <span class="stat-label">نسبة التركيز الصافي</span>
+            <span class="stat-value">${focusRatio}%</span>
+            <span class="stat-meta">مُثمر من إجمالي المرصود</span>
+          </div>
+          <div class="card stat-card stat-accent-gold">
+            <span class="stat-label">أيام الانتصار 🏆</span>
+            <span class="stat-value">${wonDays}</span>
+            <span class="stat-meta">حققت هدف التركيز اليومي</span>
+          </div>
         </div>
 
         <div class="insight-box">💡 ${esc(leakInsight)}</div>
@@ -2497,10 +2523,10 @@
 
     _host.innerHTML = `
       <div class="g27-tabs-bar">
-        <button type="button" class="nav-tab ${_activeTab === 'today' ? 'active' : ''}" data-g27-tab="today">اليوم</button>
-        <button type="button" class="nav-tab ${_activeTab === 'goals' ? 'active' : ''}" data-g27-tab="goals">الأهداف <span class="tab-badge">${activeGoalsCount}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'diary' ? 'active' : ''}" data-g27-tab="diary">اليوميات <span class="tab-badge">${todayLogsCount}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'tracking' ? 'active' : ''}" data-g27-tab="tracking">التتبّع</button>
+        <button type="button" class="nav-tab ${_activeTab === 'today' ? 'active' : ''}" data-g27-tab="today">🎯 اليوم</button>
+        <button type="button" class="nav-tab ${_activeTab === 'goals' ? 'active' : ''}" data-g27-tab="goals">🏔️ أهداف 2027 <span class="tab-badge">${activeGoalsCount}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'diary' ? 'active' : ''}" data-g27-tab="diary">📓 ماذا فعلت اليوم <span class="tab-badge">${todayLogsCount}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'tracking' ? 'active' : ''}" data-g27-tab="tracking">📈 التتبّع والتحليل</button>
       </div>
       ${body}
     `;
@@ -3607,8 +3633,8 @@
     id: 'goals2027',
     name: 'أهداف 2027',
     subtitle: 'الأهداف، الخطط التفصيلية، ومهمات ويوميات التركيز',
-    icon: '◎',
-    version: '1.5.0',
+    icon: '🎯',
+    version: '1.3.0',
     accent: '#0F6B7A',
     accentHover: '#0B5562',
     accentDark: '#4DC4D6',
@@ -3632,7 +3658,7 @@
       [data-platform="goals2027"] .g27-top-strip {
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-inline-start: 2px solid var(--accent-primary);
+        border-inline-start: 4px solid var(--accent-primary);
         border-radius: var(--radius-lg);
         padding: 0.78rem 0.95rem;
         box-shadow: var(--shadow-xs);
@@ -3666,7 +3692,7 @@
       [data-platform="goals2027"] .g27-today-tasks-card { padding: 0.95rem 1.05rem; }
       [data-platform="goals2027"] .g27-tt-edit-row { display: flex; align-items: center; gap: 0.35rem; }
       [data-platform="goals2027"] .g27-checkin-card {
-        background: var(--bg-surface);
+        background: linear-gradient(145deg, var(--bg-surface) 0%, var(--accent-primary-soft) 100%);
         border: 1px solid var(--accent-primary-border);
         border-radius: var(--radius-lg);
         padding: 0.95rem 1.05rem;
@@ -3697,9 +3723,9 @@
         border: 1px solid var(--border-subtle);
         text-align: right;
       }
-      [data-platform="goals2027"] .g27-ci-choice.primary { border-inline-start: 2px solid var(--accent-primary); }
-      [data-platform="goals2027"] .g27-ci-choice.warn { border-inline-start: 2px solid var(--status-danger); }
-      [data-platform="goals2027"] .g27-ci-choice.neutral { border-inline-start: 2px solid var(--status-info); }
+      [data-platform="goals2027"] .g27-ci-choice.primary { border-inline-start: 4px solid var(--accent-primary); }
+      [data-platform="goals2027"] .g27-ci-choice.warn { border-inline-start: 4px solid var(--status-danger); }
+      [data-platform="goals2027"] .g27-ci-choice.neutral { border-inline-start: 4px solid var(--status-info); }
       [data-platform="goals2027"] .g27-ci-ico { font-size: 1.25rem; flex-shrink: 0; }
       [data-platform="goals2027"] .g27-ci-choice strong { display: block; font-size: var(--text-sm); color: var(--text-primary); }
       [data-platform="goals2027"] .g27-ci-choice small { display: block; font-size: 0.7rem; color: var(--text-muted); }
@@ -3790,9 +3816,9 @@
       [data-platform="goals2027"] .g27-split-work { background: var(--accent-primary); height: 100%; transition: width var(--dur-slow) var(--ease-calm); }
       [data-platform="goals2027"] .g27-split-waste { background: var(--status-danger); height: 100%; transition: width var(--dur-slow) var(--ease-calm); }
       [data-platform="goals2027"] .g27-log-item { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.8rem 0.95rem; box-shadow: var(--shadow-xs); }
-      [data-platform="goals2027"] .g27-log-item.kind-work { border-inline-start: 2px solid var(--accent-primary); }
-      [data-platform="goals2027"] .g27-log-item.kind-waste { border-inline-start: 2px solid var(--status-danger); }
-      [data-platform="goals2027"] .g27-log-item.kind-note { border-inline-start: 2px solid var(--status-info); }
+      [data-platform="goals2027"] .g27-log-item.kind-work { border-inline-start: 4px solid var(--accent-primary); }
+      [data-platform="goals2027"] .g27-log-item.kind-waste { border-inline-start: 4px solid var(--status-danger); }
+      [data-platform="goals2027"] .g27-log-item.kind-note { border-inline-start: 4px solid var(--status-info); }
       [data-platform="goals2027"] .g27-rate-btn { font-size: 1.25rem; color: var(--border-strong); line-height: 1; padding: 0.1rem; }
       [data-platform="goals2027"] .g27-rate-btn.active { color: var(--accent-gold); }
       [data-platform="goals2027"] .g27-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -4273,7 +4299,7 @@
       _diaryDate = core.time.toLocalYMD();
       _diaryTagFilter = '';
       _goalsFiltersOpen = false;
-      _checkinDisplay = 'minimized';
+      _checkinDisplay = 'auto';
       _checkinStep = 'ask';
       _ciTags = [];
       _composerTags = [];

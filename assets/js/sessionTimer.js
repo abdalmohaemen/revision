@@ -265,7 +265,7 @@
 
     if (Manasat.UI) {
       Manasat.UI.toast(`تم حفظ جلسة المحاسبة (${formatDuration(duration)}) بنجاح.`, 'success');
-      global.ManasatCore?.refreshActivePlatform?.();
+      Manasat.UI.refreshAll();
     }
   }
 
@@ -320,8 +320,6 @@
     cancelSession,
     recordEntryInSession,
     getElapsedSeconds,
-    isRunning: () => running,
-    syncDOM: () => { updateClockDOM(); updateTimerDOM(); },
     getHijriOffsetDays,
     formatHijriDate,
     getHijriMonthInfo,

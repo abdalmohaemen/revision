@@ -147,7 +147,7 @@
       user: {
         id: userId,
         name: 'manasat-local-user',
-        displayName: 'صاحب المراجعة',
+        displayName: 'صاحب منصة الذنوب',
       },
       pubKeyCredParams: [
         { alg: -7, type: 'public-key' },
@@ -268,19 +268,19 @@
     if (confirmInput) confirmInput.value = '';
 
     if (mode === 'setup') {
-      if (titleEl) titleEl.textContent = 'المراجعة — تأمين المساحة';
+      if (titleEl) titleEl.textContent = 'تأمين مساحتك الخاصة';
       if (subtitleEl) {
-        subtitleEl.textContent = 'أنشئ كلمة مرور لحماية بياناتك محلياً على هذا الجهاز.';
+        subtitleEl.textContent = 'أنشئ كلمة سر خاصة بك لحماية سجل محاسبتك محلياً على هذا الجهاز.';
       }
       if (confirmWrap) confirmWrap.classList.remove('hidden');
       if (submitBtn) submitBtn.textContent = 'حفظ كلمة السر والدخول';
       if (bypassBtn) bypassBtn.classList.remove('hidden');
       document.getElementById('lock-forgot-btn')?.classList.add('hidden');
     } else {
-      if (titleEl) titleEl.textContent = 'المراجعة';
-      if (subtitleEl) subtitleEl.textContent = 'أدخل كلمة المرور أو استخدم البصمة للمتابعة.';
+      if (titleEl) titleEl.textContent = 'منصة الذنوب — مساحة محمية';
+      if (subtitleEl) subtitleEl.textContent = 'أدخل كلمة السر أو استخدم بصمة الهاتف لفتح سجل المحاسبة.';
       if (confirmWrap) confirmWrap.classList.add('hidden');
-      if (submitBtn) submitBtn.textContent = 'دخول';
+      if (submitBtn) submitBtn.textContent = 'فتح المنصة';
       if (bypassBtn) bypassBtn.classList.add('hidden');
       document.getElementById('lock-forgot-btn')?.classList.remove('hidden');
     }
@@ -322,7 +322,7 @@
     inactivityTimer = setTimeout(() => {
       lockNow();
       if (Manasat.UI) {
-        Manasat.UI.toast('تم قفل المراجعة تلقائياً.', 'info');
+        Manasat.UI.toast('تم قفل المنصة تلقائياً حفاظاً على خصوصيتك.', 'info');
       }
     }, mins * 60 * 1000);
   }

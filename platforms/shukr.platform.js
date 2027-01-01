@@ -1,5 +1,5 @@
 /**
- * shukr.platform.js — «منصة الشكر» (v1.7.0)
+ * shukr.platform.js — «منصة الشكر» (v1.5.0)
  * - تحديثات DOM جراحية (بدون وميض أو فقدان نص في عدّاد الحمد ومحرر المواقف والبحث)
  * - شريط تنقل سفلي وزر عائم للموبايل عبر ManasatCore SDK
  * - دعم البحث الشامل، حضور اليوم الصامت، ملخص الشهر الهجري، وتصدير PDF الموحّد
@@ -183,10 +183,10 @@
     }
     _core.ui.setBottomNav(
       [
-        { id: 'oasis', icon: '✦', label: 'الواحة', active: _activeTab === 'oasis' },
-        { id: 'stories', icon: '≡', label: 'الألطاف', badge: _data.stories.length || '', active: _activeTab === 'stories' },
-        { id: 'gratitudes', icon: '◦', label: 'شكراً لله', badge: _data.gratitudes.length || '', active: _activeTab === 'gratitudes' },
-        { id: 'library', icon: '◇', label: 'الآيات', active: _activeTab === 'library' },
+        { id: 'oasis', icon: '✨', label: 'الواحة', active: _activeTab === 'oasis' },
+        { id: 'stories', icon: '📜', label: 'الألطاف', badge: _data.stories.length || '', active: _activeTab === 'stories' },
+        { id: 'gratitudes', icon: '🤲', label: 'شكراً لله', badge: _data.gratitudes.length || '', active: _activeTab === 'gratitudes' },
+        { id: 'library', icon: '📖', label: 'الآيات', active: _activeTab === 'library' },
       ],
       (tabId) => {
         _activeTab = tabId;
@@ -277,14 +277,26 @@
   function patchHamdWidgetOnly() {
     if (!_host || !_data) return;
     const formulaBtn = _host.querySelector('#sh-hamd-formula-btn');
-    const tapBtn = _host.querySelector('#sh-hamd-tap-btn');
+    const numEl = _host.querySelector('#sh-hamd-count-num');
+    const denEl = _host.querySelector('#sh-hamd-goal-den');
+    const ringEl = _host.querySelector('#sh-hamd-ring-progress');
     const kpiEl = _host.querySelector('#sh-kpi-hamd-val');
+
     const formula = HAMD_FORMULAS[_data.hamd.formulaIdx % HAMD_FORMULAS.length];
     const count = _data.hamd.count || 0;
     const goal = _data.hamd.goal || 33;
+    const ratio = Math.min(1, count / Math.max(1, goal));
+    const circ = 2 * Math.PI * 27;
+
     if (formulaBtn) formulaBtn.textContent = formula;
-    if (tapBtn) tapBtn.textContent = `${count} / ${goal}`;
+    if (numEl) numEl.textContent = String(count);
+    if (denEl) denEl.textContent = `/ ${goal}`;
     if (kpiEl) kpiEl.textContent = String(count);
+    if (ringEl) {
+      ringEl.style.strokeDasharray = circ.toFixed(2);
+      ringEl.style.strokeDashoffset = (circ * (1 - ratio)).toFixed(2);
+    }
+
     _host.querySelectorAll('[data-sh-hamd-goal]').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.shHamdGoal) === goal);
     });
@@ -329,7 +341,7 @@
     const tagEl = _host.querySelector('#sh-wisdom-tag');
     const txtEl = _host.querySelector('#sh-wisdom-text');
     const srcEl = _host.querySelector('#sh-wisdom-source');
-    if (tagEl) tagEl.textContent = `${wisdom.type === 'quran' ? 'قرآن كريم' : 'رواية مأثورة'} · ${wisdom.themeLabel}`;
+    if (tagEl) tagEl.textContent = `${wisdom.type === 'quran' ? '📖 آية في الشكر' : '✨ من روايات أهل البيت (ع)'} • ${wisdom.themeLabel}`;
     if (txtEl) txtEl.textContent = wisdom.text;
     if (srcEl) srcEl.textContent = wisdom.source;
   }
@@ -717,19 +729,22 @@
 
     if (_activeTab === 'oasis') {
       const catBtns = CATEGORIES.map(
-        (c) => `<button type="button" class="choice-pill ${_selectedQuickCat === c.id ? 'selected' : ''}" data-sh-quick-cat="${c.id}">${esc(c.label)}</button>`
+        (c) => `<button type="button" class="choice-pill ${_selectedQuickCat === c.id ? 'selected' : ''}" data-sh-quick-cat="${c.id}">${c.icon} ${esc(c.label)}</button>`
       ).join('');
 
       const recentGrats = _data.gratitudes.slice(0, 3).map(renderGratitudeRow).join('');
       const recentStories = _data.stories.slice(0, 2).map(renderStoryCard).join('');
 
       tabBody = `
-        <div class="stack" style="gap:0.8rem;">
+        <div class="stack">
           ${
             hasSavedStoryDraft
-              ? `<div class="utility-row" style="border-color:var(--accent-primary-border);">
-                   <span class="text-xs"><strong>مسودة موقف:</strong> «${esc((savedDraft.title || savedDraft.body || '').slice(0, 40))}»</span>
-                   <div class="flex-row" style="gap:0.3rem;">
+              ? `<div class="draft-recovery-banner">
+                   <div style="min-width:0;">
+                     <div style="font-weight:700;font-size:var(--text-sm);">📝 لديك مسودة «موقف منّ الله عليّ فيه»</div>
+                     <div class="text-xs text-secondary">«${esc((savedDraft.title || savedDraft.body || '').slice(0, 44))}»</div>
+                   </div>
+                   <div class="flex-row">
                      <button type="button" class="btn btn-sm btn-primary" id="sh-resume-draft-btn">استكمال</button>
                      <button type="button" class="btn btn-sm btn-ghost" id="sh-discard-draft-btn">مسح</button>
                    </div>
@@ -737,72 +752,107 @@
               : ''
           }
 
-          <!-- 1. النفحة التحريرية الهادئة + شريط المؤشرات الموحّد -->
-          <div class="editorial-quote">
-            <div class="editorial-quote-head">
-              <span id="sh-wisdom-tag">${wisdom.type === 'quran' ? 'قرآن كريم' : 'رواية مأثورة'} · ${esc(wisdom.themeLabel)}</span>
-              <button type="button" id="sh-next-wisdom-btn" class="btn btn-sm btn-ghost" style="min-height:24px;padding:0 0.4rem;">↻</button>
+          <article class="card spiritual-card">
+            <div class="flex-between">
+              <span id="sh-wisdom-tag" class="spiritual-tag">${wisdom.type === 'quran' ? '📖 آية في الشكر' : '✨ من روايات أهل البيت (ع)'} • ${esc(wisdom.themeLabel)}</span>
+              <button type="button" id="sh-next-wisdom-btn" class="btn btn-sm btn-ghost">نفحة أخرى ↻</button>
             </div>
-            <p id="sh-wisdom-text" class="editorial-quote-text">${esc(wisdom.text)}</p>
-            <div id="sh-wisdom-source" class="editorial-quote-src">${esc(wisdom.source)}</div>
+            <p id="sh-wisdom-text" class="spiritual-text">${esc(wisdom.text)}</p>
+            <div id="sh-wisdom-source" class="spiritual-source">${esc(wisdom.source)}</div>
+          </article>
+
+          <div class="sh-lutf-banner">
+            <div class="flex-between">
+              <div>
+                <div style="font-weight:700;font-size:var(--text-base);">🌟 خزانة اللطف الإلهي</div>
+                <div class="text-xs text-secondary">
+                  ${_data.stories.length > 0 ? `لديك ${_data.stories.length} موقف موثّق (${starredStoriesCount} في الخزانة) — استدعِ واحداً ليطمئن قلبك` : 'وثّق المواقف التي منّ الله عليك فيها لتقرأها حين يضيق صدرك'}
+                </div>
+              </div>
+              <div class="flex-row">
+                <button type="button" id="sh-remind-lutf-btn" class="btn btn-sm btn-gold">ذكّرني بلطف الله ✨</button>
+                <button type="button" id="sh-new-story-hero-btn" class="btn btn-sm btn-primary">+ احكِ موقفاً</button>
+              </div>
+            </div>
+            ${
+              _lutfReminderStory
+                ? `<div class="sh-lutf-reveal anim-fade-up">
+                     <div class="flex-between" style="margin-bottom:0.35rem;">
+                       <strong style="color:var(--accent-primary);">✨ ${esc(_lutfReminderStory.title)}</strong>
+                       <button type="button" id="sh-close-reminder-btn" class="btn btn-sm btn-ghost" style="min-height:26px;">✕</button>
+                     </div>
+                     <p class="text-sm text-secondary" style="margin:0 0 0.45rem;white-space:pre-line;">${esc(_lutfReminderStory.body)}</p>
+                     ${_lutfReminderStory.lesson ? `<div class="text-xs" style="color:var(--accent-gold);font-weight:600;">💛 ${esc(_lutfReminderStory.lesson)}</div>` : ''}
+                   </div>`
+                : ''
+            }
           </div>
 
-          <div class="kpi-strip">
-            <div class="kpi-cell"><span class="kpi-cell-val gold">${todayCount}</span><span class="kpi-cell-lbl">اليوم</span></div>
-            <div class="kpi-cell"><span class="kpi-cell-val accent">${_data.gratitudes.length}</span><span class="kpi-cell-lbl">شكراً لله</span></div>
-            <div class="kpi-cell"><span class="kpi-cell-val success">${_data.stories.length}</span><span class="kpi-cell-lbl">مواقف اللطف</span></div>
-            <div class="kpi-cell"><span id="sh-kpi-hamd-val" class="kpi-cell-val">${_data.hamd.count}</span><span class="kpi-cell-lbl">الحمد</span></div>
+          <div class="grid grid-4">
+            <div class="card stat-card stat-accent-gold">
+              <span class="stat-label">نعم اليوم</span>
+              <span class="stat-value">${todayCount}</span>
+              <span class="stat-meta">تقييد اليوم</span>
+            </div>
+            <div class="card stat-card stat-accent-emerald">
+              <span class="stat-label">شكراً لله على...</span>
+              <span class="stat-value">${_data.gratitudes.length}</span>
+              <span class="stat-meta">نبضة امتنان</span>
+            </div>
+            <div class="card stat-card stat-accent-success">
+              <span class="stat-label">مواقف اللطف</span>
+              <span class="stat-value">${_data.stories.length}</span>
+              <span class="stat-meta">${starredStoriesCount} في الخزانة</span>
+            </div>
+            <div class="card stat-card stat-accent-info">
+              <span class="stat-label">عدّاد الحمد</span>
+              <span id="sh-kpi-hamd-val" class="stat-value">${_data.hamd.count}</span>
+              <span class="stat-meta">الحمد لله</span>
+            </div>
           </div>
 
-          <!-- 2. تقييد سريع + شريط خزانة اللطف وعدّاد الحمد المضغوط -->
-          <form id="sh-quick-grat-form" class="card stack" style="gap:0.65rem;">
-            <div class="capture-row">
-              <input type="text" id="sh-quick-grat-input" class="input" placeholder="شكراً لله على..." autocomplete="off" />
-              <button type="submit" class="btn btn-sm btn-primary">تقييد</button>
+          <form id="sh-quick-grat-form" class="card stack" style="gap:0.85rem;">
+            <div class="flex-between">
+              <h3 class="card-title" style="font-size:var(--text-base);">🤲 شكراً لله على...</h3>
+              <span class="text-xs text-muted">تقييد سريع للنعمة</span>
+            </div>
+            <div class="todo-add-row">
+              <input type="text" id="sh-quick-grat-input" class="input" placeholder="مثال: نعمة العافية وهدوء البال، أو تيسير أمر اليوم..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary">تقييد</button>
             </div>
             <div class="choice-grid">${catBtns}</div>
           </form>
 
-          <div class="utility-row">
-            <span class="text-xs text-secondary"><strong>خزانة اللطف</strong> (${starredStoriesCount} مميّز)</span>
-            <div class="flex-row" style="gap:0.35rem;">
-              <button type="button" id="sh-remind-lutf-btn" class="btn btn-sm btn-secondary">ذكّرني بلطف الله</button>
-              <button type="button" id="sh-new-story-hero-btn" class="btn btn-sm btn-primary">+ موقف لطف</button>
-            </div>
-          </div>
-
-          ${
-            _lutfReminderStory
-              ? `<div class="card anim-fade-up" style="border-inline-start:2px solid var(--accent-gold);">
-                   <div class="flex-between" style="margin-bottom:0.3rem;">
-                     <strong style="color:var(--accent-primary);font-size:var(--text-sm);">${esc(_lutfReminderStory.title)}</strong>
-                     <button type="button" id="sh-close-reminder-btn" class="btn btn-sm btn-ghost" style="min-height:24px;">✕</button>
-                   </div>
-                   <p class="text-sm text-secondary" style="margin:0 0 0.35rem;white-space:pre-line;">${esc(_lutfReminderStory.body)}</p>
-                   ${_lutfReminderStory.lesson ? `<div class="text-xs" style="color:var(--accent-gold);font-weight:600;">${esc(_lutfReminderStory.lesson)}</div>` : ''}
-                 </div>`
-              : ''
-          }
-
-          <div class="compact-counter-bar">
-            <div style="min-width:0;flex:1;">
-              <button type="button" id="sh-hamd-formula-btn" style="text-align:right;font-family:var(--font-serif);font-size:var(--text-base);color:var(--text-primary);display:block;width:100%;" title="تبديل الصيغة">
+          <div class="istighfar-dash-card">
+            <div class="istighfar-dash-info">
+              <button type="button" id="sh-hamd-formula-btn" class="istighfar-dash-formula" title="اضغط لتبديل صيغة الحمد">
                 ${esc(hamdFormula)}
               </button>
-              <div class="flex-row" style="gap:0.25rem;margin-top:0.2rem;">
-                ${HAMD_GOALS.map((g) => `<button type="button" class="istighfar-goal-pill ${g === _data.hamd.goal ? 'active' : ''}" data-sh-hamd-goal="${g}">${g}</button>`).join('')}
-                <button type="button" id="sh-hamd-reset-btn" class="btn btn-sm btn-ghost" style="min-height:22px;padding:0 0.35rem;" title="تصفير">↺</button>
+              <div class="istighfar-dash-controls">
+                <span>🤲 عدّاد الحمد</span>
+                <div class="flex-row" style="gap:0.22rem;">
+                  ${HAMD_GOALS.map((g) => `<button type="button" class="istighfar-goal-pill ${g === _data.hamd.goal ? 'active' : ''}" data-sh-hamd-goal="${g}">${g}</button>`).join('')}
+                </div>
+                <button type="button" id="sh-hamd-reset-btn" class="btn btn-sm btn-ghost" style="min-height:24px;padding:0.1rem 0.45rem;" title="تصفير">↺</button>
               </div>
             </div>
-            <button type="button" id="sh-hamd-tap-btn" class="compact-tap-btn" aria-label="حمد الله +1">${_data.hamd.count} / ${_data.hamd.goal}</button>
+            <button type="button" id="sh-hamd-tap-btn" class="istighfar-dash-circle" aria-label="حمد الله +1">
+              <svg class="istighfar-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                <circle class="istighfar-ring-bg" cx="32" cy="32" r="27"></circle>
+                <circle id="sh-hamd-ring-progress" class="istighfar-ring-progress" cx="32" cy="32" r="27" style="stroke-dasharray:${circ.toFixed(2)};stroke-dashoffset:${dashOffset};"></circle>
+              </svg>
+              <span class="istighfar-dash-num">
+                <span id="sh-hamd-count-num">${_data.hamd.count}</span>
+                <span id="sh-hamd-goal-den" class="istighfar-dash-den">/ ${_data.hamd.goal}</span>
+              </span>
+            </button>
           </div>
 
-          <!-- 3. أحدث القيود -->
           ${
             recentGrats
-              ? `<div class="stack" style="gap:0.55rem;">
-                   <div class="section-heading-row">
-                     <h3 class="section-heading">أحدث النعم المقيّدة</h3>
+              ? `<div class="stack" style="gap:0.65rem;">
+                   <div class="flex-between">
+                     <h3 style="margin:0;font-size:var(--text-base);">أحدث نبضات «شكراً لله على...»</h3>
                      <button type="button" class="btn btn-sm btn-ghost" data-sh-tab="gratitudes">عرض الكل ←</button>
                    </div>
                    ${recentGrats}
@@ -811,10 +861,10 @@
           }
           ${
             recentStories
-              ? `<div class="stack" style="gap:0.55rem;">
-                   <div class="section-heading-row">
-                     <h3 class="section-heading">أحدث مواقف اللطف</h3>
-                     <button type="button" class="btn btn-sm btn-ghost" data-sh-tab="stories">الديوان ←</button>
+              ? `<div class="stack" style="gap:0.65rem;">
+                   <div class="flex-between">
+                     <h3 style="margin:0;font-size:var(--text-base);">أحدث مواقف اللطف الإلهي</h3>
+                     <button type="button" class="btn btn-sm btn-ghost" data-sh-tab="stories">ديوان الألطاف ←</button>
                    </div>
                    ${recentStories}
                  </div>`
@@ -915,10 +965,10 @@
 
     _host.innerHTML = `
       <div class="sh-tabs-bar">
-        <button type="button" class="nav-tab ${_activeTab === 'oasis' ? 'active' : ''}" data-sh-tab="oasis">الواحة</button>
-        <button type="button" class="nav-tab ${_activeTab === 'stories' ? 'active' : ''}" data-sh-tab="stories">مواقف اللطف <span class="tab-badge">${_data.stories.length}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'gratitudes' ? 'active' : ''}" data-sh-tab="gratitudes">شكراً لله <span class="tab-badge">${_data.gratitudes.length}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'library' ? 'active' : ''}" data-sh-tab="library">الآيات والروايات</button>
+        <button type="button" class="nav-tab ${_activeTab === 'oasis' ? 'active' : ''}" data-sh-tab="oasis">✨ واحة الشكر</button>
+        <button type="button" class="nav-tab ${_activeTab === 'stories' ? 'active' : ''}" data-sh-tab="stories">📜 مواقف اللطف <span class="tab-badge">${_data.stories.length}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'gratitudes' ? 'active' : ''}" data-sh-tab="gratitudes">🤲 شكراً لله <span class="tab-badge">${_data.gratitudes.length}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'library' ? 'active' : ''}" data-sh-tab="library">📖 آيات وروايات</button>
       </div>
       ${tabBody}
     `;
@@ -1230,10 +1280,10 @@
 
   const ShukrPlatform = {
     id: 'shukr',
-    name: 'الشكر',
+    name: 'منصة الشكر',
     subtitle: 'تقييد النعم وديوان الألطاف الإلهية',
-    icon: '✦',
-    version: '1.7.0',
+    icon: '✨',
+    version: '1.5.0',
     accent: '#9E7027',
     accentHover: '#845B1C',
     accentDark: '#D4AE6A',
@@ -1255,7 +1305,7 @@
         [data-platform="shukr"] .sh-tabs-bar { display: none; }
       }
       [data-platform="shukr"] .sh-lutf-banner {
-        background: var(--bg-surface);
+        background: linear-gradient(135deg, var(--accent-gold-soft), var(--bg-surface));
         border: 1px solid var(--accent-gold-border);
         border-radius: var(--radius-lg);
         padding: 1rem 1.1rem;
@@ -1273,7 +1323,7 @@
       [data-platform="shukr"] .sh-grat-card {
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-inline-start: 2px solid var(--accent-gold);
+        border-inline-start: 3px solid var(--accent-gold);
         border-radius: var(--radius-md);
         padding: 0.8rem 0.95rem;
         box-shadow: var(--shadow-xs);
@@ -1419,7 +1469,7 @@
       const gToday = data.gratitudes.filter((g) => core.time.toLocalYMD(new Date(g.createdAt)) === todayYMD).length;
       const sToday = data.stories.filter((s) => (s.date || core.time.toLocalYMD(new Date(s.createdAt))) === todayYMD).length;
       const total = gToday + sToday;
-      return { label: 'الشكر', done: total > 0, count: total };
+      return { label: 'شكر اليوم', done: total > 0, count: total };
     },
 
     search(core, normQuery) {

@@ -1,22 +1,23 @@
 {
-  "name": "المراجعة",
-  "short_name": "المراجعة",
-  "description": "المراجعة — بيئة شخصية هادئة ومنظمة لإدارة الأهداف والمحاسبة والشكر والبصيرة، محلية 100%.",
+  "name": "منصة الذنوب — محاسبة النفس والتوبة",
+  "short_name": "منصة الذنوب",
+  "description": "منصة شخصية خاصة عالية الخصوصية لمحاسبة النفس والتوبة والمتابعة العملية — تعمل محلياً بالكامل.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#FAF9F7",
+  "background_color": "#F7F5F0",
   "theme_color": "#1E5647",
   "categories": [
     "lifestyle",
-    "productivity"
+    "productivity",
+    "health"
   ],
   "icons": [
     {
-      "src": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231E5647'/%3E%3Ccircle cx='256' cy='256' r='136' fill='none' stroke='%23FAF9F7' stroke-width='18'/%3E%3Cpath d='M256 120v272M120 256h272' stroke='%23FAF9F7' stroke-opacity='0.32' stroke-width='12'/%3E%3Ccircle cx='256' cy='256' r='34' fill='%23C9A25B'/%3E%3C/svg%3E",
+      "src": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%231E5647'/%3E%3Ccircle cx='256' cy='256' r='164' fill='none' stroke='%23D4AE6A' stroke-width='16' stroke-dasharray='18 12'/%3E%3Cpath d='M256 126 C210 185 182 232 182 284 A74 74 0 0 0 330 284 C330 232 302 185 256 126 Z' fill='%23F7F5F0' opacity='0.94'/%3E%3Ccircle cx='256' cy='286' r='26' fill='%23D4AE6A'/%3E%3C/svg%3E",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
