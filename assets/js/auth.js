@@ -147,7 +147,7 @@
       user: {
         id: userId,
         name: 'manasat-local-user',
-        displayName: 'صاحب منصة الذنوب',
+        displayName: 'صاحب المراجعة',
       },
       pubKeyCredParams: [
         { alg: -7, type: 'public-key' },
@@ -277,7 +277,7 @@
       if (bypassBtn) bypassBtn.classList.remove('hidden');
       document.getElementById('lock-forgot-btn')?.classList.add('hidden');
     } else {
-      if (titleEl) titleEl.textContent = 'منصة الذنوب — مساحة محمية';
+      if (titleEl) titleEl.textContent = 'المراجعة';
       if (subtitleEl) subtitleEl.textContent = 'أدخل كلمة السر أو استخدم بصمة الهاتف لفتح سجل المحاسبة.';
       if (confirmWrap) confirmWrap.classList.add('hidden');
       if (submitBtn) submitBtn.textContent = 'فتح المنصة';

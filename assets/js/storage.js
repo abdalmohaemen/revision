@@ -968,12 +968,12 @@
     if (encryptPassphrase) {
       const encrypted = await Manasat.Crypto.encryptAES(jsonString, encryptPassphrase);
       return {
-        filename: `manasat-backup-${new Date().toISOString().slice(0, 10)}.enc.json`,
+        filename: `al-murajaa-backup-${new Date().toISOString().slice(0, 10)}.enc.json`,
         content: JSON.stringify(encrypted, null, 2),
       };
     }
     return {
-      filename: `manasat-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      filename: `al-murajaa-backup-${new Date().toISOString().slice(0, 10)}.json`,
       content: jsonString,
     };
   }
@@ -1000,7 +1000,7 @@
 
     const payload = parsed.data || parsed;
     if (!payload || !Array.isArray(payload.entries)) {
-      throw new Error('ملف النسخة الاحتياطية غير متوافق مع منصة الذنوب.');
+      throw new Error('ملف النسخة الاحتياطية غير متوافق مع المراجعة.');
     }
 
     // استعادة نسخة احتياطية صالحة تفتح القفل الآمن للخزنة

@@ -153,7 +153,7 @@
     }
 
     const body = {
-      description: 'منصة الذنوب والمنصات الملحقة — نسخة احتياطية خاصة (Secret Gist)',
+      description: 'المراجعة — نسخة احتياطية خاصة لجميع المنصات (Secret Gist)',
       public: false,
       files: {
         [filename]: { content },

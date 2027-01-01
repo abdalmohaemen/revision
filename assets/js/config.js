@@ -7,9 +7,9 @@
   const Manasat = (global.Manasat = global.Manasat || {});
 
   Manasat.Config = Object.freeze({
-    APP_NAME: 'منصة الذنوب',
-    APP_SUBTITLE: 'مساحة هادئة لمحاسبة النفس والتوبة والمتابعة العملية',
-    APP_VERSION: '5.1.0',
+    APP_NAME: 'المراجعة',
+    APP_SUBTITLE: 'بيئة شخصية هادئة للمراجعة والأهداف والنمو',
+    APP_VERSION: '6.0.0',
 
     DEFAULT_PASSWORD_HASH: '',
 
