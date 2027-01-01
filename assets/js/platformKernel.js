@@ -545,25 +545,25 @@
 
   function updateHeaderBrand() {
     const titleEl = document.getElementById('shell-brand-title');
-    const markEl = document.getElementById('shell-brand-mark');
+    const dotEl = document.getElementById('shell-brand-dot');
 
     if (activeSurface === 'insights') {
       if (titleEl) titleEl.textContent = 'المرصد';
-      if (markEl) markEl.textContent = '📊';
+      if (dotEl) dotEl.style.background = '#9A6F2B';
     } else if (activeSurface === 'day-xray') {
-      if (titleEl) titleEl.textContent = 'تشريح اليوم';
-      if (markEl) markEl.textContent = '🔬';
+      if (titleEl) titleEl.textContent = 'تفاصيل اليوم';
+      if (dotEl) dotEl.style.background = '#9A6F2B';
     } else if (activeSurface === 'plugins') {
       if (titleEl) titleEl.textContent = 'إدارة المنصات';
-      if (markEl) markEl.textContent = '🧩';
+      if (dotEl) dotEl.style.background = 'var(--text-muted)';
     } else if (activeSurface === 'settings') {
       if (titleEl) titleEl.textContent = 'الإعدادات';
-      if (markEl) markEl.textContent = '⚙️';
+      if (dotEl) dotEl.style.background = 'var(--text-muted)';
     } else {
       const plugin = activeRegistry.get(activeSurface);
       if (plugin) {
         if (titleEl) titleEl.textContent = plugin.name;
-        if (markEl) markEl.textContent = plugin.icon || '✨';
+        if (dotEl) dotEl.style.background = plugin.accent || 'var(--accent-primary)';
       }
     }
 
@@ -774,9 +774,8 @@
           }
         } catch (_) {}
         return `<button type="button" class="pulse-chip ${done ? 'is-done' : ''}" data-shelf-open="${escapeHTML(p.id)}">
-          <span>${escapeHTML(p.icon || '✨')}</span>
+          <span class="status-dot" style="background:${done ? escapeHTML(p.accent || 'var(--accent-primary)') : 'var(--border-strong)'};"></span>
           <span>${escapeHTML(label)}</span>
-          <span class="pulse-mark">${done ? '✓' : '○'}</span>
         </button>`;
       })
       .join('');
@@ -785,9 +784,7 @@
   function renderTodayPulse() {
     const html = buildTodayPulseHTML();
     const shelfEl = document.getElementById('shelf-today-pulse');
-    const dashEl = document.getElementById('dashboard-today-pulse');
     if (shelfEl) shelfEl.innerHTML = html;
-    if (dashEl) dashEl.innerHTML = html;
   }
 
   function renderSideShelf() {
@@ -812,7 +809,7 @@
         const dotColor = p.accent || 'var(--accent-primary)';
         return `
           <button type="button" class="shelf-item ${isActive ? 'active' : ''}" data-shelf-open="${escapeHTML(p.id)}">
-            <span class="shelf-item-icon" style="--item-accent:${escapeHTML(dotColor)};">${escapeHTML(p.icon || '✨')}</span>
+            <span class="shelf-dot" style="--item-accent:${escapeHTML(dotColor)};"></span>
             <span class="shelf-item-body"><span class="shelf-item-title">${escapeHTML(p.name)}</span></span>
             ${badge ? `<span class="shelf-item-badge">${escapeHTML(badge)}</span>` : ''}
           </button>`;
@@ -827,7 +824,7 @@
     const visible = getVisiblePlatforms();
     sel.innerHTML = [
       '<option value="all">التقرير الشامل (جميع المنصات)</option>',
-      ...visible.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.icon)} ${escapeHTML(p.name)} فقط</option>`),
+      ...visible.map((p) => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} فقط</option>`),
     ].join('');
     if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
   }
@@ -1164,10 +1161,10 @@
     const basiraScore = Math.min(100, Math.round((clarityTotal / Math.max(3, Math.round(Math.min(span, 30) * 0.25))) * 100));
 
     const axes = [
-      { id: 'goals2027', label: 'الإنجاز', icon: '🎯', score: goalsScore, accent: '#0F6B7A', detail: `مُثمر ${formatMinutesShort(focusMin)} • نقاء ${Math.round(focusRatio * 100)}%` },
-      { id: 'dhunub', label: 'الثبات', icon: '🌿', score: purityScore, accent: '#1E5647', detail: `${dhSummary.steadfastDays} يوم ثبات • مراجعة ${dhSummary.reviewRate}%` },
-      { id: 'shukr', label: 'الامتنان', icon: '✨', score: shukrScore, accent: '#9E7027', detail: `${gratitudeTotal} نعمة ولطف` },
-      { id: 'basira', label: 'البصيرة', icon: '🧭', score: basiraScore, accent: '#3A5284', detail: `${clarityTotal} تجربة وكبسولة` },
+      { id: 'goals2027', label: 'الإنجاز', score: goalsScore, accent: '#0F6B7A', detail: `مُثمر ${formatMinutesShort(focusMin)} · نقاء ${Math.round(focusRatio * 100)}%` },
+      { id: 'dhunub', label: 'الثبات', score: purityScore, accent: '#1E5647', detail: `${dhSummary.steadfastDays} يوم ثبات · مراجعة ${dhSummary.reviewRate}%` },
+      { id: 'shukr', label: 'الامتنان', score: shukrScore, accent: '#9A6F2B', detail: `${gratitudeTotal} نعمة ولطف` },
+      { id: 'basira', label: 'البصيرة', score: basiraScore, accent: '#3A5284', detail: `${clarityTotal} تجربة وكبسولة` },
     ].filter((ax) => findRep(ax.id));
 
     const cx = 115, cy = 115, maxR = 76;
@@ -1199,7 +1196,7 @@
           ${axes.map((ax) => `
             <button type="button" class="radar-axis-item" data-shelf-open="${escapeHTML(ax.id)}">
               <div class="flex-between" style="width:100%;">
-                <span style="font-weight:700;font-size:var(--text-sm);">${ax.icon} ${escapeHTML(ax.label)}</span>
+                <span class="flex-row" style="gap:0.4rem;font-weight:700;font-size:var(--text-sm);"><span class="status-dot" style="background:${escapeHTML(ax.accent)};"></span>${escapeHTML(ax.label)}</span>
                 <strong style="font-family:var(--font-mono);color:${escapeHTML(ax.accent)};">${ax.score}%</strong>
               </div>
               <div class="bar-track" style="height:5px;width:100%;"><div class="bar-fill" style="width:${Math.max(4, ax.score)}%;background:${escapeHTML(ax.accent)};"></div></div>
@@ -1650,7 +1647,7 @@
       cardsEl.innerHTML = reports.map((r) => `
         <article class="card">
           <div class="flex-between" style="margin-bottom:0.6rem;">
-            <div class="flex-row" style="gap:0.4rem;"><span>${escapeHTML(r.icon)}</span><strong style="font-size:var(--text-sm);">${escapeHTML(r.name)}</strong></div>
+            <div class="flex-row" style="gap:0.4rem;"><span class="status-dot" style="background:${escapeHTML(r.accent)};"></span><strong style="font-size:var(--text-sm);">${escapeHTML(r.name)}</strong></div>
             <button type="button" class="btn btn-sm btn-ghost" data-shelf-open="${escapeHTML(r.id)}">فتح ←</button>
           </div>
           <div class="kpi-strip cols-3">${r.kpis.slice(0, 3).map((k) => `<div class="kpi-cell"><span class="kpi-cell-val" style="font-size:var(--text-sm);">${escapeHTML(k.value)}</span><span class="kpi-cell-lbl">${escapeHTML(k.label)}</span></div>`).join('')}</div>
@@ -1678,7 +1675,7 @@
         <article class="card">
           <div class="flex-between" style="margin-bottom:0.5rem;">
             <div class="flex-row" style="gap:0.5rem;">
-              <span style="font-size:1.25rem;">${escapeHTML(p.icon || '✨')}</span>
+              <span class="status-dot" style="width:10px;height:10px;background:${escapeHTML(p.accent || 'var(--accent-primary)')};"></span>
               <div>
                 <div style="font-weight:700;font-size:var(--text-sm);">${escapeHTML(p.name)} <span class="text-xs text-muted">v${escapeHTML(p.version)}</span></div>
                 <div class="text-xs text-muted"><code>${escapeHTML(p.id)}.platform.js</code></div>

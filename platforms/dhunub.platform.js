@@ -1,10 +1,9 @@
 /**
- * dhunub.platform.js — «منصة الذنوب» (v2.0.0 — Standalone Modular & Minimalist)
- * منصة مستقلة تماماً بملف واحد لبيئة ManasatCore v6.0
+ * dhunub.platform.js — «الذنوب» (v2.1.0 — Standalone, Bug-Free, Editorial Minimalist)
+ * منصة مستقلة تماماً بملف واحد لبيئة «المراجعة» (ManasatCore 6.1)
  * - 100% متوافقة مع بيانات الخزنة الحالية (الوقفات، العهود، الجلسات، الهاشتاجات، النفحات، وعدّاد الاستغفار)
- * - تصميم هادئ فائق النظافة (Professionally Simple) مع إفصاح تدريجي للمحفّزات وخطة الإصلاح
- * - تضم جلسة محاسبة النفس (المؤقت الوحيد في المنظومة) + صفحة الوقفة المستقلة + فرع خطة الإصلاح الداخلي
- * - تكامل كامل مع البصيرة (تقطير قاعدة)، الشكر (خزانة اللطف)، أهداف 2027 (ترحيل مهام)، والروابط العكسية
+ * - جميع استدعاءات Manasat.* مُحقَّقة ومطابقة 100% للواجهات المصدّرة
+ * - تصميم هادئ فائق البساطة الاحترافية (Professionally Simple) بلا ضجيج بصري
  */
 (function (root) {
   'use strict';
@@ -58,14 +57,12 @@
     return 'exact';
   }
 
-  // الحالة الداخلية أثناء التركيب
   let _host = null;
   let _core = null;
-  let _M = null; // window.Manasat
-  let _activeTab = 'dashboard'; // 'dashboard' | 'log' | 'covenants' | 'analytics' | 'spiritual'
-  let _subMode = null; // null | 'entry' | 'action-plan' | 'hashtags'
+  let _M = null;
+  let _activeTab = 'dashboard';
+  let _subMode = null;
 
-  // فلاتر السجل والنفحات وإدارة الهاشتاجات
   let _logSearch = '';
   let _logStatus = 'all';
   let _logCategory = 'all';
@@ -75,10 +72,9 @@
   let _hmSearch = '';
   let _wisdomId = '';
 
-  // حالة محرر الوقفة + فرع خطة الإصلاح الداخلي
   let _draft = null;
   let _initialSnap = '';
-  let _branchMode = 'draft'; // 'draft' | 'direct'
+  let _branchMode = 'draft';
   let _directEntryId = null;
   let _draftTimer = null;
   let _exitModalOpen = false;
@@ -186,11 +182,11 @@
 
     _core.ui.setBottomNav(
       [
-        { id: 'dashboard', icon: '🌿', label: 'السكينة', active: _activeTab === 'dashboard' },
-        { id: 'log', icon: '📋', label: 'السجل', badge: openCount || '', active: _activeTab === 'log' },
-        { id: 'covenants', icon: '🤝', label: 'العهود', active: _activeTab === 'covenants' },
-        { id: 'analytics', icon: '📈', label: 'التحليل', active: _activeTab === 'analytics' },
-        { id: 'spiritual', icon: '✨', label: 'النفحات', active: _activeTab === 'spiritual' },
+        { id: 'dashboard', icon: '○', label: 'السكينة', active: _activeTab === 'dashboard' },
+        { id: 'log', icon: '≡', label: 'السجل', badge: openCount || '', active: _activeTab === 'log' },
+        { id: 'covenants', icon: '◇', label: 'العهود', active: _activeTab === 'covenants' },
+        { id: 'analytics', icon: '↗', label: 'التحليل', active: _activeTab === 'analytics' },
+        { id: 'spiritual', icon: '✦', label: 'النفحات', active: _activeTab === 'spiritual' },
       ],
       (tabId) => {
         _activeTab = tabId;
@@ -205,9 +201,6 @@
     });
   }
 
-  /* ========================================================================
-     فتح وحفظ صفحة الوقفة المستقلة + فرع خطة الإصلاح + إدارة الهاشتاجات
-     ======================================================================== */
   function openEntryPage(entryId = null, resumeDraft = false) {
     _inlineLutfStory = null;
     _branchMode = 'draft';
@@ -321,7 +314,7 @@
       return false;
     }
 
-    const inlineTags = _M.Hashtags.extractTagsFromText(`${title} ${_draft.details} ${_draft.remedyNotes}`);
+    const inlineTags = _M.Hashtags.extractFromText(`${title} ${_draft.details} ${_draft.remedyNotes}`);
     const allTags = _M.Hashtags.deduplicateTags([...(_draft.hashtags || []), ...inlineTags]);
     const occurredAt =
       _draft.dateMode === 'now'
@@ -363,7 +356,7 @@
     _core.refreshShelf();
     render();
     _core.ui.haptic(20);
-    _core.ui.toast('تم حفظ الوقفة بنجاح.', 'success', 2200);
+    _core.ui.toast('تم حفظ الوقفة.', 'success', 2000);
     return true;
   }
 
@@ -372,10 +365,10 @@
     if (isDraftDirty()) {
       _exitModalOpen = true;
       const choice = await _core.ui.choiceModal({
-        title: 'تأكيد الخروج من الوقفة',
+        title: 'تأكيد الخروج',
         message: 'لديك تعديلات غير محفوظة في هذه الوقفة.',
         choices: [
-          { value: 'save', label: '✓ حفظ الوقفة والخروج', variant: 'btn-primary' },
+          { value: 'save', label: 'حفظ الوقفة والخروج', variant: 'btn-primary' },
           { value: 'discard', label: 'الخروج بدون حفظ', variant: 'btn-danger' },
           { value: 'stay', label: 'البقاء واستكمال الكتابة', variant: 'btn-secondary' },
         ],
@@ -467,7 +460,7 @@
       _draft = null;
       _core.nav.closeSubpage(false);
       render();
-      _core.ui.toast('تم حفظ خطة الإصلاح والمهام.', 'success', 2000);
+      _core.ui.toast('تم حفظ خطة الإصلاح.', 'success', 2000);
     } else {
       scheduleDraftAutoSave(true);
       _subMode = 'entry';
@@ -488,26 +481,14 @@
     render();
   }
 
-  /* ========================================================================
-     تحديثات DOM الجراحية (الاستغفار، المهام، الهاشتاجات، محدد الوقت)
-     ======================================================================== */
+  /* ---- Surgical DOM Patchers ---- */
   function patchDashIstighfarOnly() {
     if (!_host) return;
     const st = _M.Storage.loadDashIstighfar();
-    const circ = 2 * Math.PI * 27;
-    const ratio = Math.min(1, (st.count || 0) / Math.max(1, st.goal || 33));
     const formulaBtn = _host.querySelector('#dh-dash-ist-formula');
-    const numEl = _host.querySelector('#dh-dash-ist-num');
-    const denEl = _host.querySelector('#dh-dash-ist-den');
-    const ringEl = _host.querySelector('#dh-dash-ist-ring');
-
-    if (formulaBtn) formulaBtn.textContent = ISTIGHFAR_FORMULAS[st.formulaIdx % ISTIGHFAR_FORMULAS.length];
-    if (numEl) numEl.textContent = String(st.count || 0);
-    if (denEl) denEl.textContent = `/ ${st.goal || 33}`;
-    if (ringEl) {
-      ringEl.style.strokeDasharray = circ.toFixed(2);
-      ringEl.style.strokeDashoffset = (circ * (1 - ratio)).toFixed(2);
-    }
+    const tapBtn = _host.querySelector('#dh-dash-ist-tap');
+    if (formulaBtn) formulaBtn.textContent = ISTIGHFAR_FORMULAS[(st.formulaIdx || 0) % ISTIGHFAR_FORMULAS.length];
+    if (tapBtn) tapBtn.textContent = `${st.count || 0} / ${st.goal || 33}`;
     _host.querySelectorAll('[data-dh-dist-goal]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.dhDistGoal) === Number(st.goal || 33));
     });
@@ -515,20 +496,10 @@
 
   function patchEntryIstighfarOnly() {
     if (!_host || !_draft) return;
-    const circ = 2 * Math.PI * 46;
-    const ratio = Math.min(1, (_draft.istighfarCount || 0) / Math.max(1, _draft.istighfarGoal || 33));
     const formulaBtn = _host.querySelector('#dh-e-ist-formula');
-    const numEl = _host.querySelector('#dh-e-ist-num');
-    const denEl = _host.querySelector('#dh-e-ist-den');
-    const ringEl = _host.querySelector('#dh-e-ist-ring');
-
-    if (formulaBtn) formulaBtn.textContent = ISTIGHFAR_FORMULAS[_draft.istighfarFormulaIdx % ISTIGHFAR_FORMULAS.length];
-    if (numEl) numEl.textContent = String(_draft.istighfarCount || 0);
-    if (denEl) denEl.textContent = `/ ${_draft.istighfarGoal || 33}`;
-    if (ringEl) {
-      ringEl.style.strokeDasharray = circ.toFixed(2);
-      ringEl.style.strokeDashoffset = (circ * (1 - ratio)).toFixed(2);
-    }
+    const tapBtn = _host.querySelector('#dh-e-ist-tap');
+    if (formulaBtn) formulaBtn.textContent = ISTIGHFAR_FORMULAS[(_draft.istighfarFormulaIdx || 0) % ISTIGHFAR_FORMULAS.length];
+    if (tapBtn) tapBtn.textContent = `${_draft.istighfarCount || 0} / ${_draft.istighfarGoal || 33}`;
     _host.querySelectorAll('[data-dh-eist-goal]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.dhEistGoal) === Number(_draft.istighfarGoal || 33));
     });
@@ -538,7 +509,7 @@
     const esc = _core.ui.escapeHTML;
     const can2027 = _core.intents?.canHandle?.('goals2027', 'add-task');
     if (!todos || todos.length === 0) {
-      return '<p class="text-xs text-muted" style="margin:0;">لا توجد خطوات عملية مضافة بعد.</p>';
+      return '<p class="text-xs text-muted" style="margin:0;">لا توجد خطوات عملية بعد.</p>';
     }
     return todos
       .map(
@@ -546,7 +517,7 @@
         <div class="todo-item ${t.done ? 'done' : ''}">
           <button type="button" class="todo-check" data-dh-todo-toggle="${esc(t.id)}">${t.done ? '✓' : ''}</button>
           <span class="todo-text">${esc(t.text)}</span>
-          ${can2027 ? `<button type="button" class="todo-del-btn" data-dh-todo-to-2027="${esc(t.id)}" title="ترحيل كمهمة في أهداف 2027">🎯</button>` : ''}
+          ${can2027 ? `<button type="button" class="btn btn-sm btn-ghost" data-dh-todo-to-2027="${esc(t.id)}" title="ترحيل إلى أهداف 2027" style="min-height:26px;padding:0.1rem 0.45rem;">2027 ←</button>` : ''}
           <button type="button" class="todo-del-btn" data-dh-todo-del="${esc(t.id)}" aria-label="حذف">✕</button>
         </div>`
       )
@@ -583,13 +554,10 @@
     const prev = _host.querySelector('#dh-e-occ-preview');
     if (prev) {
       const dt = _draft.dateMode === 'now' ? new Date() : new Date(buildOccurredAtIso(_draft.occurredDate, _draft.occurredTime));
-      prev.textContent = `${_M.SessionTimer.formatGregorianDate(dt)} • ${_M.SessionTimer.formatTime(dt)}`;
+      prev.textContent = `${_M.SessionTimer.formatGregorianDate(dt)} · ${_M.SessionTimer.formatTime(dt)}`;
     }
   }
 
-  /* ========================================================================
-     بطاقة الوقفة النظيفة + شاشات التبويبات الـ 5 + الصفحات الفرعية
-     ======================================================================== */
   function statusBadgeHTML(status) {
     const map = {
       repented: ['badge-repented', 'تمت التوبة'],
@@ -604,31 +572,31 @@
   function renderEntryCard(e) {
     const esc = _core.ui.escapeHTML;
     const dt = new Date(e.occurredAt || e.createdAt);
-    const dateStr = `${_M.SessionTimer.formatGregorianDate(dt)} • ${_M.SessionTimer.formatTime(dt)}`;
-    const cat = _M.Config.CATEGORIES.find((c) => c.id === e.category) || { icon: '•', label: 'أخرى' };
+    const dateStr = `${_M.SessionTimer.formatGregorianDate(dt)} · ${_M.SessionTimer.formatTime(dt)}`;
+    const cat = _M.Config.CATEGORIES.find((c) => c.id === e.category) || { label: 'أخرى' };
     const todos = Array.isArray(e.todos) ? e.todos : [];
     const doneTodos = todos.filter((t) => t.done).length;
-    const tagsHtml = (e.hashtags || []).slice(0, 4).map((t) => `<button type="button" class="hashtag-chip" data-dh-pick-logtag="${esc(t)}">#${esc(t)}</button>`).join('');
+    const tagsHtml = (e.hashtags || []).slice(0, 3).map((t) => `<button type="button" class="hashtag-chip" data-dh-pick-logtag="${esc(t)}">#${esc(t)}</button>`).join('');
 
     return `
       <article class="entry-card" data-dh-open-entry="${esc(e.id)}">
-        <div class="flex-between" style="margin-bottom:0.4rem;">
-          <div class="flex-row" style="gap:0.3rem;">
+        <div class="flex-between" style="margin-bottom:0.35rem;">
+          <div class="flex-row" style="gap:0.35rem;">
             ${statusBadgeHTML(e.status)}
-            <span class="badge badge-neutral">${cat.icon} ${esc(cat.label)}</span>
+            <span class="text-xs text-muted">${esc(cat.label)}</span>
           </div>
-          <span class="text-xs text-muted">${esc(dateStr)}</span>
+          <span class="text-xs text-muted tabular">${esc(dateStr)}</span>
         </div>
         <h3 class="entry-title">${esc(e.title)}</h3>
         ${e.details ? `<p class="entry-excerpt">${esc(e.details)}</p>` : ''}
         <div class="entry-footer">
           <div class="flex-row" style="gap:0.3rem;">
             ${tagsHtml}
-            ${todos.length > 0 ? `<span class="text-xs text-muted">☑️ ${doneTodos}/${todos.length}</span>` : ''}
+            ${todos.length > 0 ? `<span class="text-xs text-muted tabular">${doneTodos}/${todos.length} مهام</span>` : ''}
           </div>
           <div class="flex-row" style="gap:0.25rem;">
-            ${e.status !== 'repented' ? `<button type="button" class="btn btn-sm btn-ghost" data-dh-quick-repent="${esc(e.id)}" title="تحديد: تمت التوبة">✓</button>` : ''}
-            <button type="button" class="btn btn-sm btn-ghost" data-dh-open-branch="${esc(e.id)}" title="خطة الإصلاح والمهام">الخطة</button>
+            ${e.status !== 'repented' ? `<button type="button" class="btn btn-sm btn-ghost" data-dh-quick-repent="${esc(e.id)}" title="تحديد: تمت التوبة">✓ توبة</button>` : ''}
+            <button type="button" class="btn btn-sm btn-ghost" data-dh-open-branch="${esc(e.id)}">الخطة</button>
             <button type="button" class="btn btn-sm btn-secondary" data-dh-open-entry="${esc(e.id)}">فتح</button>
           </div>
         </div>
@@ -641,45 +609,40 @@
     const covenants = _M.Storage.getCovenants();
     const sessions = _M.Storage.getSessions();
     const stats = _M.Analytics.computeSummary(entries, sessions, covenants, entries);
-    const wisdom = _M.SpiritualData.getAllItems().find((x) => x.id === _wisdomId) || _M.SpiritualData.getDailyWisdom();
+    const wisdom = _M.SpiritualData.getAll().find((x) => x.id === _wisdomId) || _M.SpiritualData.getDailyWisdom();
     _wisdomId = wisdom.id;
 
     const savedDraft = _M.Storage.loadEntryDraft();
     const hasDraft = Boolean(savedDraft && (savedDraft.title || savedDraft.details));
     const ist = _M.Storage.loadDashIstighfar();
-    const circ = 2 * Math.PI * 27;
-    const dashOffset = (circ * (1 - Math.min(1, (ist.count || 0) / Math.max(1, ist.goal || 33)))).toFixed(2);
     const now = new Date();
 
     return `
       <div class="stack" style="gap:0.8rem;">
-        <!-- شريط التاريخ وجلسة محاسبة النفس (المؤقت الوحيد في المنظومة) -->
-        <div class="muhasaba-bar">
-          <div class="muhasaba-date-meta">
+        <!-- 1. الشريط العلوي المدمج: التاريخ وجلسة محاسبة النفس (المؤقت الوحيد في المنظومة) -->
+        <div class="utility-row">
+          <div class="utility-meta">
             <strong id="hijri-date-display">${esc(_M.SessionTimer.formatHijriDate(now))}</strong>
-            <span>•</span>
+            <span>·</span>
             <span id="greg-date-display">${esc(_M.SessionTimer.formatGregorianDate(now))}</span>
           </div>
           <div class="flex-row" style="gap:0.35rem;">
             <span id="session-pulse-dot" class="pulse-dot hidden"></span>
-            <span id="session-timer-text" class="timer-readout" style="font-size:var(--text-xs);">00:00</span>
+            <span id="session-timer-text" class="timer-readout tabular" style="font-size:var(--text-xs);">00:00</span>
             <button type="button" id="session-toggle-btn" class="btn btn-sm btn-secondary">بدء جلسة محاسبة</button>
             <button type="button" id="session-finish-btn" class="btn btn-sm btn-primary hidden">إنهاء وحفظ</button>
             <button type="button" id="session-cancel-btn" class="btn btn-sm btn-ghost hidden">إلغاء</button>
           </div>
         </div>
 
-        <!-- حضور اليوم الصامت عبر كل المنصات -->
-        <div id="dashboard-today-pulse" class="today-pulse-bar"></div>
-
         ${
           hasDraft
-            ? `<div class="draft-recovery-banner">
+            ? `<div class="utility-row" style="border-color:var(--accent-primary-border);">
                  <div style="min-width:0;">
-                   <div style="font-weight:700;font-size:var(--text-sm);">مسودة وقفة غير محفوظة</div>
-                   <div class="text-xs text-secondary">«${esc((savedDraft.title || savedDraft.details || '').slice(0, 48))}»</div>
+                   <strong class="text-xs" style="color:var(--accent-primary);">مسودة غير محفوظة:</strong>
+                   <span class="text-xs text-secondary"> «${esc((savedDraft.title || savedDraft.details || '').slice(0, 44))}»</span>
                  </div>
-                 <div class="flex-row">
+                 <div class="flex-row" style="gap:0.3rem;">
                    <button type="button" class="btn btn-sm btn-primary" id="dh-resume-draft-btn">استكمال</button>
                    <button type="button" class="btn btn-sm btn-ghost" id="dh-discard-draft-btn">مسح</button>
                  </div>
@@ -687,54 +650,42 @@
             : ''
         }
 
-        <!-- بطاقة النفحة اليومية (هادئة ونظيفة) -->
-        <article class="card spiritual-card">
-          <div class="flex-between" style="margin-bottom:0.35rem;">
-            <span id="dh-wisdom-tag" class="text-xs" style="color:var(--accent-gold);font-weight:700;">${wisdom.type === 'quran' ? 'قرآن كريم' : 'رواية مأثورة'} • ${esc(wisdom.themeLabel)}</span>
-            <button type="button" id="dh-next-wisdom-btn" class="btn btn-sm btn-ghost" style="min-height:26px;">↻</button>
+        <!-- 2. النفحة التحريرية الهادئة + شريط المؤشرات الموحّد -->
+        <div class="editorial-quote">
+          <div class="editorial-quote-head">
+            <span id="dh-wisdom-tag">${wisdom.type === 'quran' ? 'قرآن كريم' : 'رواية مأثورة'} · ${esc(wisdom.themeLabel)}</span>
+            <button type="button" id="dh-next-wisdom-btn" class="btn btn-sm btn-ghost" style="min-height:24px;padding:0 0.4rem;">↻</button>
           </div>
-          <p id="dh-wisdom-text" class="spiritual-text" style="margin:0 0 0.35rem;">${esc(wisdom.text)}</p>
-          <div id="dh-wisdom-source" class="spiritual-source">${esc(wisdom.source)}</div>
-        </article>
+          <p id="dh-wisdom-text" class="editorial-quote-text">${esc(wisdom.text)}</p>
+          <div id="dh-wisdom-source" class="editorial-quote-src">${esc(wisdom.source)}</div>
+        </div>
 
-        <!-- شريط مؤشرات موحّد مضغوط -->
         <div class="kpi-strip">
-          <div class="kpi-cell"><span class="kpi-cell-val accent">${stats.steadfastDays} يوم</span><span class="kpi-cell-lbl">الثبات الحالي</span></div>
-          <div class="kpi-cell"><span class="kpi-cell-val success">${stats.reviewRate}%</span><span class="kpi-cell-lbl">معدل المراجعة</span></div>
+          <div class="kpi-cell"><span class="kpi-cell-val accent">${stats.steadfastDays} يوم</span><span class="kpi-cell-lbl">الثبات</span></div>
+          <div class="kpi-cell"><span class="kpi-cell-val success">${stats.reviewRate}%</span><span class="kpi-cell-lbl">المراجعة</span></div>
           <div class="kpi-cell"><span class="kpi-cell-val">${stats.total}</span><span class="kpi-cell-lbl">الوقفات</span></div>
           <div class="kpi-cell"><span class="kpi-cell-val gold">${stats.activeCovenants}</span><span class="kpi-cell-lbl">العهود</span></div>
         </div>
 
-        <!-- عدّاد الاستغفار الهادئ -->
-        <div class="istighfar-dash-card">
-          <div class="istighfar-dash-info">
-            <button type="button" id="dh-dash-ist-formula" class="istighfar-dash-formula" title="تبديل الصيغة">
+        <!-- عدّاد الاستغفار المضغوط النظيف -->
+        <div class="compact-counter-bar">
+          <div style="min-width:0;flex:1;">
+            <button type="button" id="dh-dash-ist-formula" style="text-align:right;font-family:var(--font-serif);font-size:var(--text-base);color:var(--text-primary);display:block;width:100%;" title="اضغط لتبديل الصيغة">
               ${esc(ISTIGHFAR_FORMULAS[(ist.formulaIdx || 0) % ISTIGHFAR_FORMULAS.length])}
             </button>
-            <div class="istighfar-dash-controls">
-              <div class="flex-row" style="gap:0.22rem;">
-                ${ISTIGHFAR_GOALS.map((g) => `<button type="button" class="istighfar-goal-pill ${g === (ist.goal || 33) ? 'active' : ''}" data-dh-dist-goal="${g}">${g}</button>`).join('')}
-              </div>
-              <button type="button" id="dh-dash-ist-reset" class="btn btn-sm btn-ghost" style="min-height:24px;padding:0.1rem 0.45rem;" title="تصفير">↺</button>
+            <div class="flex-row" style="gap:0.25rem;margin-top:0.2rem;">
+              ${ISTIGHFAR_GOALS.map((g) => `<button type="button" class="istighfar-goal-pill ${g === (ist.goal || 33) ? 'active' : ''}" data-dh-dist-goal="${g}">${g}</button>`).join('')}
+              <button type="button" id="dh-dash-ist-reset" class="btn btn-sm btn-ghost" style="min-height:22px;padding:0 0.35rem;" title="تصفير">↺</button>
             </div>
           </div>
-          <button type="button" id="dh-dash-ist-tap" class="istighfar-dash-circle" aria-label="استغفار +1">
-            <svg class="istighfar-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
-              <circle class="istighfar-ring-bg" cx="32" cy="32" r="27"></circle>
-              <circle id="dh-dash-ist-ring" class="istighfar-ring-progress" cx="32" cy="32" r="27" style="stroke-dasharray:${circ.toFixed(2)};stroke-dashoffset:${dashOffset};"></circle>
-            </svg>
-            <span class="istighfar-dash-num">
-              <span id="dh-dash-ist-num">${ist.count || 0}</span>
-              <span id="dh-dash-ist-den" class="istighfar-dash-den">/ ${ist.goal || 33}</span>
-            </span>
-          </button>
+          <button type="button" id="dh-dash-ist-tap" class="compact-tap-btn" aria-label="استغفار +1">${ist.count || 0} / ${ist.goal || 33}</button>
         </div>
 
-        <!-- أحدث الوقفات -->
-        <div class="stack" style="gap:0.6rem;">
-          <div class="flex-between">
-            <h3 style="margin:0;font-size:var(--text-base);">أحدث الوقفات</h3>
-            <div class="flex-row" style="gap:0.35rem;">
+        <!-- 3. أحدث الوقفات -->
+        <div class="stack" style="gap:0.55rem;">
+          <div class="section-heading-row">
+            <h3 class="section-heading">أحدث الوقفات</h3>
+            <div class="flex-row" style="gap:0.3rem;">
               <button type="button" class="btn btn-sm btn-ghost" data-dh-tab="log">السجل الكامل ←</button>
               <button type="button" class="btn btn-sm btn-primary" id="dh-dash-new-entry">+ وقفة</button>
             </div>
@@ -742,8 +693,8 @@
           ${
             entries.length > 0
               ? entries.slice(0, 4).map(renderEntryCard).join('')
-              : `<div class="empty-state" style="padding:1.5rem 1rem;">
-                   <p class="text-sm text-secondary" style="margin:0 0 0.75rem;">صفحة جديدة نقية — ابدأ بتدوين أول وقفة أو عهد عملي.</p>
+              : `<div class="empty-state" style="padding:1.4rem 1rem;">
+                   <p class="text-sm text-secondary" style="margin:0 0 0.7rem;">صفحة نقية — ابدأ بتدوين أول وقفة أو عهد.</p>
                    <button type="button" class="btn btn-sm btn-primary" id="dh-empty-new-entry">+ وقفة جديدة</button>
                  </div>`
           }
@@ -769,7 +720,7 @@
     });
 
     if (filtered.length === 0) {
-      return `<div class="empty-state" style="padding:1.6rem 1rem;"><p class="text-sm text-muted" style="margin:0;">لا توجد وقفات مطابقة.</p></div>`;
+      return `<div class="empty-state" style="padding:1.5rem 1rem;"><p class="text-sm text-muted" style="margin:0;">لا توجد وقفات مطابقة.</p></div>`;
     }
     return filtered.map(renderEntryCard).join('');
   }
@@ -780,15 +731,15 @@
 
     return `
       <div class="stack" style="gap:0.75rem;">
-        <div class="flex-between" style="gap:0.45rem;">
-          <input type="search" id="dh-log-search" class="input" style="flex:1;min-height:40px;" value="${esc(_logSearch)}" placeholder="ابحث في السجل والهاشتاجات..." />
-          <button type="button" id="dh-log-toggle-filters" class="btn btn-sm ${hasFilter || _logFiltersOpen ? 'btn-gold' : 'btn-secondary'}">تصفية${hasFilter ? ' ●' : ''}</button>
+        <div class="capture-row">
+          <input type="search" id="dh-log-search" class="input" value="${esc(_logSearch)}" placeholder="ابحث في السجل والهاشتاجات..." />
+          <button type="button" id="dh-log-toggle-filters" class="btn btn-sm ${hasFilter || _logFiltersOpen ? 'btn-gold' : 'btn-secondary'}">تصفية${hasFilter ? ' •' : ''}</button>
           <button type="button" id="dh-open-hm-btn" class="btn btn-sm btn-ghost" title="إدارة الهاشتاجات">#</button>
         </div>
 
         ${
           _logFiltersOpen
-            ? `<div class="card card-soft stack" style="gap:0.6rem;padding:0.8rem;">
+            ? `<div class="card stack" style="gap:0.55rem;padding:0.8rem;">
                  <div class="grid grid-2" style="gap:0.5rem;">
                    <select id="dh-log-status" class="select">
                      <option value="all" ${_logStatus === 'all' ? 'selected' : ''}>كل الحالات</option>
@@ -799,17 +750,17 @@
                    </select>
                    <select id="dh-log-cat" class="select">
                      <option value="all" ${_logCategory === 'all' ? 'selected' : ''}>كل التصنيفات</option>
-                     ${_M.Config.CATEGORIES.map((c) => `<option value="${c.id}" ${_logCategory === c.id ? 'selected' : ''}>${c.icon} ${esc(c.label)}</option>`).join('')}
+                     ${_M.Config.CATEGORIES.map((c) => `<option value="${c.id}" ${_logCategory === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
                    </select>
                  </div>
-                 ${_logTag ? `<div class="flex-between"><span class="badge badge-neutral">فلتر: #${esc(_logTag)}</span><button type="button" id="dh-clear-logtag" class="btn btn-sm btn-ghost">إزالة ✕</button></div>` : ''}
+                 ${_logTag ? `<div class="flex-between"><span class="badge badge-neutral">#${esc(_logTag)}</span><button type="button" id="dh-clear-logtag" class="btn btn-sm btn-ghost">إزالة ✕</button></div>` : ''}
                </div>`
             : _logTag
-            ? `<div class="flex-between"><span class="badge badge-neutral">فلتر: #${esc(_logTag)}</span><button type="button" id="dh-clear-logtag" class="btn btn-sm btn-ghost">إزالة ✕</button></div>`
+            ? `<div class="flex-between"><span class="badge badge-neutral">#${esc(_logTag)}</span><button type="button" id="dh-clear-logtag" class="btn btn-sm btn-ghost">إزالة ✕</button></div>`
             : ''
         }
 
-        <div id="dh-log-list-container" class="stack" style="gap:0.6rem;">${buildFilteredEntriesHTML()}</div>
+        <div id="dh-log-list-container" class="stack" style="gap:0.55rem;">${buildFilteredEntriesHTML()}</div>
       </div>`;
   }
 
@@ -819,13 +770,12 @@
     const today = toLocalYMD();
 
     return `
-      <div class="stack" style="gap:0.8rem;">
-        <form id="dh-add-cov-form" class="card stack" style="gap:0.65rem;">
-          <strong style="font-size:var(--text-sm);">عهد عملي جديد</strong>
-          <input type="text" id="dh-cov-title" class="input" placeholder="العهد (مثال: حفظ اللسان، ترك السهر...)" required />
-          <div class="grid grid-2" style="gap:0.5rem;">
-            <input type="text" id="dh-cov-habit" class="input" placeholder="البديل الصالح / الخطوة العملية..." />
-            <button type="submit" class="btn btn-primary">تثبيت العهد</button>
+      <div class="stack" style="gap:0.75rem;">
+        <form id="dh-add-cov-form" class="card stack" style="gap:0.55rem;">
+          <input type="text" id="dh-cov-title" class="input" placeholder="+ عهد عملي جديد (مثال: حفظ اللسان، ترك السهر)..." required />
+          <div class="capture-row">
+            <input type="text" id="dh-cov-habit" class="input" placeholder="البديل الصالح / الخطوة العملية (اختياري)..." />
+            <button type="submit" class="btn btn-sm btn-primary">تثبيت</button>
           </div>
         </form>
 
@@ -836,21 +786,21 @@
                   const doneToday = c.lastCheckedDate === today;
                   return `
                     <article class="card">
-                      <div class="flex-between" style="margin-bottom:0.35rem;">
+                      <div class="flex-between" style="margin-bottom:0.3rem;">
                         <strong style="font-size:var(--text-base);">${esc(c.title)}</strong>
-                        <span class="badge ${doneToday ? 'badge-repented' : 'badge-gold'}">${Number(c.streakDays || 0)} يوم</span>
+                        <span class="badge ${doneToday ? 'badge-repented' : 'badge-neutral'} tabular">${Number(c.streakDays || 0)} يوم</span>
                       </div>
-                      ${c.replacementHabit ? `<p class="text-xs text-secondary" style="margin:0 0 0.6rem;">البديل: ${esc(c.replacementHabit)}</p>` : ''}
+                      ${c.replacementHabit ? `<p class="text-xs text-secondary" style="margin:0 0 0.55rem;">البديل: ${esc(c.replacementHabit)}</p>` : ''}
                       <div class="flex-between">
                         <button type="button" class="btn btn-sm ${doneToday ? 'btn-secondary' : 'btn-primary'}" data-dh-cov-check="${esc(c.id)}" ${doneToday ? 'disabled' : ''}>
-                          ${doneToday ? '✓ ثبتُّ اليوم' : '✓ تجديد الثبات اليوم'}
+                          ${doneToday ? '✓ ثبتُّ اليوم' : '✓ تجديد الثبات'}
                         </button>
                         <button type="button" class="btn btn-sm btn-ghost" data-dh-cov-del="${esc(c.id)}">حذف</button>
                       </div>
                     </article>`;
                 })
                 .join('')
-            : '<div class="empty-state" style="padding:1.5rem 1rem;"><p class="text-sm text-muted" style="margin:0;">لا توجد عهود مضافة بعد.</p></div>'
+            : '<div class="empty-state" style="padding:1.4rem 1rem;"><p class="text-sm text-muted" style="margin:0;">لا توجد عهود مضافة بعد.</p></div>'
         }
       </div>`;
   }
@@ -870,16 +820,16 @@
             .map(
               (x) => `
               <div class="bar-row">
-                <div class="bar-meta"><span>${esc(x.label)}</span><strong>${x.count} (${x.percent}%)</strong></div>
+                <div class="bar-meta"><span>${esc(x.label)}</span><strong class="tabular">${x.count} (${x.percent}%)</strong></div>
                 <div class="bar-track"><div class="bar-fill ${cls}" style="width:${Math.max(5, x.percent)}%;"></div></div>
               </div>`
             )
             .join('')}</div>`;
 
     return `
-      <div class="stack" style="gap:0.8rem;">
+      <div class="stack" style="gap:0.75rem;">
         <div class="kpi-strip">
-          <div class="kpi-cell"><span class="kpi-cell-val accent">${stats.steadfastDays}</span><span class="kpi-cell-lbl">أيام الثبات</span></div>
+          <div class="kpi-cell"><span class="kpi-cell-val accent">${stats.steadfastDays}</span><span class="kpi-cell-lbl">الثبات الحالي</span></div>
           <div class="kpi-cell"><span class="kpi-cell-val gold">${stats.longestGapDays}</span><span class="kpi-cell-lbl">أطول سلسلة</span></div>
           <div class="kpi-cell"><span class="kpi-cell-val success">${stats.reviewRate}%</span><span class="kpi-cell-lbl">المراجعة</span></div>
           <div class="kpi-cell"><span class="kpi-cell-val">${sessions.length}</span><span class="kpi-cell-lbl">جلسات المحاسبة</span></div>
@@ -887,34 +837,32 @@
 
         <div class="grid grid-2">
           <div class="card">
-            <h3 class="card-title" style="margin-bottom:0.7rem;">التوزيع حسب التصنيف</h3>
+            <h3 class="card-title" style="margin-bottom:0.65rem;">التصنيفات</h3>
             ${barList(stats.categories)}
           </div>
           <div class="card">
-            <h3 class="card-title" style="margin-bottom:0.7rem;">أبرز المحفّزات</h3>
+            <h3 class="card-title" style="margin-bottom:0.65rem;">أبرز المحفّزات</h3>
             ${barList(stats.triggers, 'gold')}
           </div>
         </div>
 
-        <div class="card flex-between">
-          <strong style="font-size:var(--text-sm);">إدارة هاشتاجات الذنوب</strong>
-          <button type="button" id="dh-open-hm-btn" class="btn btn-sm btn-secondary">إدارة الهاشتاجات ←</button>
+        <div class="utility-row">
+          <span class="text-sm" style="font-weight:600;">إدارة هاشتاجات الذنوب</span>
+          <button type="button" id="dh-open-hm-btn" class="btn btn-sm btn-secondary">فتح الإدارة ←</button>
         </div>
       </div>`;
   }
 
   function renderSpiritualTab() {
     const esc = _core.ui.escapeHTML;
-    const all = _M.SpiritualData.getAllItems().filter((i) => _spFilter === 'all' || i.type === _spFilter);
+    const all = _M.SpiritualData.getAll().filter((i) => _spFilter === 'all' || i.type === _spFilter);
 
     return `
-      <div class="stack" style="gap:0.8rem;">
-        <div class="flex-between">
-          <div class="flex-row" style="gap:0.3rem;">
-            <button type="button" class="choice-pill ${_spFilter === 'all' ? 'selected' : ''}" data-dh-sp-f="all">الكل</button>
-            <button type="button" class="choice-pill ${_spFilter === 'quran' ? 'selected' : ''}" data-dh-sp-f="quran">قرآن</button>
-            <button type="button" class="choice-pill ${_spFilter === 'hadith' ? 'selected' : ''}" data-dh-sp-f="hadith">روايات</button>
-          </div>
+      <div class="stack" style="gap:0.75rem;">
+        <div class="flex-row" style="gap:0.28rem;">
+          <button type="button" class="choice-pill ${_spFilter === 'all' ? 'selected' : ''}" data-dh-sp-f="all">الكل</button>
+          <button type="button" class="choice-pill ${_spFilter === 'quran' ? 'selected' : ''}" data-dh-sp-f="quran">قرآن</button>
+          <button type="button" class="choice-pill ${_spFilter === 'hadith' ? 'selected' : ''}" data-dh-sp-f="hadith">روايات</button>
         </div>
 
         <details class="clean-details">
@@ -925,8 +873,8 @@
               <input type="text" id="dh-sp-theme" class="input" placeholder="المحور (مثل: التوبة، الرجاء)" />
             </div>
             <textarea id="dh-sp-text" class="textarea" style="min-height:68px;" placeholder="النص..." required></textarea>
-            <div class="flex-row">
-              <input type="text" id="dh-sp-source" class="input" style="flex:1;" placeholder="المصدر..." />
+            <div class="capture-row">
+              <input type="text" id="dh-sp-source" class="input" placeholder="المصدر..." />
               <button type="submit" class="btn btn-sm btn-primary">إضافة</button>
             </div>
           </form>
@@ -936,13 +884,13 @@
           ${all
             .map(
               (item) => `
-              <article class="card spiritual-card">
-                <div class="flex-between" style="margin-bottom:0.3rem;">
-                  <span class="text-xs" style="color:var(--accent-gold);font-weight:700;">${item.type === 'quran' ? 'قرآن' : 'رواية'} • ${esc(item.themeLabel)}</span>
+              <article class="card">
+                <div class="flex-between" style="margin-bottom:0.35rem;">
+                  <span class="text-xs text-muted" style="font-weight:600;">${item.type === 'quran' ? 'قرآن' : 'رواية'} · ${esc(item.themeLabel)}</span>
                   ${item.custom ? `<button type="button" class="btn btn-sm btn-ghost" data-dh-sp-del="${esc(item.id)}">حذف</button>` : ''}
                 </div>
-                <p class="spiritual-text" style="font-size:calc(1.1rem * var(--font-scale));margin:0 0 0.35rem;">${esc(item.text)}</p>
-                <div class="spiritual-source">${esc(item.source)}</div>
+                <p class="editorial-quote-text" style="font-size:calc(1.08rem * var(--font-scale));margin-bottom:0.35rem;">${esc(item.text)}</p>
+                <div class="editorial-quote-src">${esc(item.source)}</div>
               </article>`
             )
             .join('')}
@@ -950,9 +898,6 @@
       </div>`;
   }
 
-  /* ========================================================================
-     صفحة الوقفة المستقلة (Clean + Progressive Disclosure)
-     ======================================================================== */
   function renderEntryPageHTML() {
     const esc = _core.ui.escapeHTML;
     const d = _draft;
@@ -970,8 +915,6 @@
       { id: 'exact', label: 'تاريخ محدد' },
     ];
     const daysVal = Math.max(1, diffDaysFromToday(d.occurredDate) || 2);
-    const circ = 2 * Math.PI * 46;
-    const ratio = Math.min(1, (d.istighfarCount || 0) / Math.max(1, d.istighfarGoal || 33));
     const occDt = d.dateMode === 'now' ? new Date() : new Date(buildOccurredAtIso(d.occurredDate, d.occurredTime));
 
     const canBasira = Boolean(_core.intents?.canHandle?.('basira', 'distill-experience'));
@@ -984,7 +927,7 @@
           <button type="button" class="back-btn" id="dh-e-back"><span>→</span><span>رجوع</span></button>
           <div style="min-width:0;">
             <div class="flex-row" style="gap:0.4rem;">
-              <h2 class="subpage-title">${d.editingId ? 'تعديل الوقفة' : 'وقفة محاسبة جديدة'}</h2>
+              <h2 class="subpage-title">${d.editingId ? 'تعديل الوقفة' : 'وقفة جديدة'}</h2>
               <span id="dh-autosave-pill" class="autosave-pill hidden">✓ حُفظت</span>
             </div>
           </div>
@@ -995,12 +938,11 @@
         </div>
       </div>
 
-      <div class="workspace-narrow stack" style="gap:0.8rem;">
-        <!-- الأساسيات -->
+      <div class="workspace-narrow stack" style="gap:0.75rem;">
         <div class="section-card">
           <div class="field">
             <label for="dh-e-title">عنوان الوقفة *</label>
-            <input type="text" id="dh-e-title" class="input" value="${esc(d.title)}" placeholder="صف الموقف أو الذنب بصدق واختصار..." />
+            <input type="text" id="dh-e-title" class="input" value="${esc(d.title)}" placeholder="صف الموقف بصدق واختصار..." />
           </div>
 
           <div class="field">
@@ -1012,18 +954,18 @@
 
           <div class="field">
             <label>التصنيف</label>
-            <div class="category-grid">
-              ${_M.Config.CATEGORIES.map((c) => `<button type="button" class="category-pill ${d.category === c.id ? 'selected' : ''}" data-dh-ecat="${c.id}"><span>${c.icon}</span><span>${esc(c.label)}</span></button>`).join('')}
+            <div class="choice-grid">
+              ${_M.Config.CATEGORIES.map((c) => `<button type="button" class="choice-pill ${d.category === c.id ? 'selected' : ''}" data-dh-ecat="${c.id}">${esc(c.label)}</button>`).join('')}
             </div>
           </div>
 
           <div class="field">
             <label for="dh-e-details">ما الذي حدث؟</label>
-            <textarea id="dh-e-details" class="textarea" style="min-height:95px;" placeholder="سجّل تفاصيل الموقف بهدوء لتفهم جذوره...">${esc(d.details)}</textarea>
+            <textarea id="dh-e-details" class="textarea" style="min-height:95px;" placeholder="سجّل التفاصيل بهدوء لفهم الجذور...">${esc(d.details)}</textarea>
           </div>
 
           <div class="field">
-            <label for="dh-e-tag-input">الهاشتاجات (اضغط Enter)</label>
+            <label for="dh-e-tag-input">الهاشتاجات (Enter للإضافة)</label>
             <div class="tag-input-box">
               <div id="dh-e-tags-chips" class="flex-row">
                 ${(d.hashtags || []).map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-dh-rm-tag="${i}">×</button></span>`).join('')}
@@ -1034,9 +976,8 @@
           </div>
         </div>
 
-        <!-- الإفصاح التدريجي 1: وقت الوقوع الفعلي -->
         <details class="clean-details">
-          <summary><span>🕒 وقت الوقوع</span><span id="dh-e-occ-preview" class="text-xs text-muted">${esc(_M.SessionTimer.formatGregorianDate(occDt))} • ${esc(_M.SessionTimer.formatTime(occDt))}</span></summary>
+          <summary><span>وقت الوقوع</span><span id="dh-e-occ-preview" class="text-xs text-muted tabular">${esc(_M.SessionTimer.formatGregorianDate(occDt))} · ${esc(_M.SessionTimer.formatTime(occDt))}</span></summary>
           <div class="clean-details-body">
             <div class="choice-grid">
               ${dModes.map((m) => `<button type="button" class="choice-pill ${d.dateMode === m.id ? 'selected' : ''}" data-dh-dmode="${m.id}">${m.label}</button>`).join('')}
@@ -1055,53 +996,64 @@
           </div>
         </details>
 
-        <!-- الإفصاح التدريجي 2: المحفّزات والأسباب -->
         <details class="clean-details" ${(d.selectedTriggers || []).length > 0 ? 'open' : ''}>
-          <summary><span>⚡ المحفّزات والأسباب</span><span class="text-xs text-muted">${(d.selectedTriggers || []).length} محدد</span></summary>
+          <summary><span>المحفّزات والأسباب</span><span class="text-xs text-muted tabular">${(d.selectedTriggers || []).length} محدد</span></summary>
           <div class="clean-details-body">
             <div class="choice-grid">
-              ${_M.Config.TRIGGERS.map((tr) => `<button type="button" class="choice-pill ${(d.selectedTriggers || []).includes(tr) ? 'selected' : ''}" data-dh-trig="${esc(tr)}">${esc(tr)}</button>`).join('')}
+              ${_M.Config.TRIGGER_PRESETS.map((tr) => `<button type="button" class="choice-pill ${(d.selectedTriggers || []).includes(tr) ? 'selected' : ''}" data-dh-trig="${esc(tr)}">${esc(tr)}</button>`).join('')}
             </div>
           </div>
         </details>
 
-        <!-- الإفصاح التدريجي 3: خطة الإصلاح والمهام العملية -->
         <details class="clean-details" ${(d.todos || []).length > 0 || d.remedyNotes || d.ifThenPlan ? 'open' : ''}>
-          <summary><span>🛠️ خطة الإصلاح والمهام</span><span class="text-xs text-muted">${(d.todos || []).length} مهام</span></summary>
+          <summary><span>خطة الإصلاح والمهام</span><span class="text-xs text-muted tabular">${(d.todos || []).length} مهام</span></summary>
           <div class="clean-details-body">
             <div class="flex-between">
               <span class="text-xs text-muted">خطوات التدارك العملية</span>
-              <button type="button" id="dh-e-open-branch" class="btn btn-sm btn-ghost">فتح بصفحة مستقلة ←</button>
+              <button type="button" id="dh-e-open-branch" class="btn btn-sm btn-ghost">صفحة مستقلة ←</button>
             </div>
             <div class="choice-grid">
-              ${_M.Config.REMEDY_STEPS.map((rm) => `<button type="button" class="choice-pill ${(d.selectedRemedies || []).includes(rm) ? 'selected' : ''}" data-dh-rem="${esc(rm)}">${esc(rm)}</button>`).join('')}
+              ${_M.Config.REMEDY_PRESETS.map((rm) => `<button type="button" class="choice-pill ${(d.selectedRemedies || []).includes(rm) ? 'selected' : ''}" data-dh-rem="${esc(rm)}">${esc(rm)}</button>`).join('')}
             </div>
-            <input type="text" id="dh-e-ifthen" class="input" value="${esc(d.ifThenPlan)}" placeholder="قاعدة (إذا تكرّر الموقف ← سأفعل...)" />
+            <input type="text" id="dh-e-ifthen" class="input" value="${esc(d.ifThenPlan)}" placeholder="قاعدة: إذا تكرّر الموقف ← سأفعل..." />
             <textarea id="dh-e-remedy-notes" class="textarea" style="min-height:70px;" placeholder="ملاحظات خطة الإصلاح...">${esc(d.remedyNotes)}</textarea>
-            <div class="todo-add-row">
-              <input type="text" id="dh-e-todo-input" class="input" placeholder="+ خطوة عملية (To-Do)..." autocomplete="off" />
+            <div class="capture-row">
+              <input type="text" id="dh-e-todo-input" class="input" placeholder="+ خطوة عملية..." autocomplete="off" />
               <button type="button" id="dh-e-todo-add" class="btn btn-sm btn-primary">إضافة</button>
             </div>
             <div id="dh-e-todos-list" class="stack" style="gap:0.4rem;">${buildTodoRowsHTML(d.todos)}</div>
           </div>
         </details>
 
-        <!-- جسور التكامل والروابط العكسية -->
+        <!-- عدّاد الاستغفار المضغوط داخل الوقفة -->
+        <div class="compact-counter-bar">
+          <div style="min-width:0;flex:1;">
+            <button type="button" id="dh-e-ist-formula" style="text-align:right;font-family:var(--font-serif);font-size:var(--text-base);color:var(--text-primary);display:block;width:100%;">
+              ${esc(ISTIGHFAR_FORMULAS[(d.istighfarFormulaIdx || 0) % ISTIGHFAR_FORMULAS.length])}
+            </button>
+            <div class="flex-row" style="gap:0.25rem;margin-top:0.2rem;">
+              ${ISTIGHFAR_GOALS.map((g) => `<button type="button" class="istighfar-goal-pill ${g === (d.istighfarGoal || 33) ? 'active' : ''}" data-dh-eist-goal="${g}">${g}</button>`).join('')}
+              <button type="button" id="dh-e-ist-reset" class="btn btn-sm btn-ghost" style="min-height:22px;padding:0 0.35rem;">↺</button>
+            </div>
+          </div>
+          <button type="button" id="dh-e-ist-tap" class="compact-tap-btn" aria-label="استغفار +1">${d.istighfarCount || 0} / ${d.istighfarGoal || 33}</button>
+        </div>
+
         ${
           canBasira || hasLutf || links.length > 0
             ? `<div class="synapse-actions-bar">
-                 ${canBasira ? '<button type="button" id="dh-e-send-basira" class="btn btn-sm btn-secondary">🧭 قطّر منها قاعدة في البصيرة</button>' : ''}
-                 ${hasLutf ? '<button type="button" id="dh-e-pull-lutf" class="btn btn-sm btn-gold">🌟 تذكير من خزانة اللطف</button>' : ''}
-                 ${links.map((lk) => `<button type="button" class="backlink-chip" data-open-link-platform="${esc(lk.platformId)}" data-open-link-type="${esc(lk.type)}" data-open-link-id="${esc(lk.id)}">🔗 ${esc(lk.platformIcon)} ${esc(lk.label || lk.platformName)}</button>`).join('')}
+                 ${canBasira ? '<button type="button" id="dh-e-send-basira" class="btn btn-sm btn-secondary">تقطير قاعدة في البصيرة ←</button>' : ''}
+                 ${hasLutf ? '<button type="button" id="dh-e-pull-lutf" class="btn btn-sm btn-ghost">تذكير من خزانة اللطف</button>' : ''}
+                 ${links.map((lk) => `<button type="button" class="backlink-chip" data-open-link-platform="${esc(lk.platformId)}" data-open-link-type="${esc(lk.type)}" data-open-link-id="${esc(lk.id)}">${esc(lk.label || lk.platformName)} ←</button>`).join('')}
                </div>`
             : ''
         }
 
         ${
           _inlineLutfStory
-            ? `<div class="inline-lutf-card">
+            ? `<div class="card" style="border-inline-start:2px solid var(--accent-gold);">
                  <div class="flex-between" style="margin-bottom:0.25rem;">
-                   <strong style="color:var(--accent-gold);font-size:var(--text-sm);">🌟 ${esc(_inlineLutfStory.title)}</strong>
+                   <strong class="text-sm" style="color:var(--accent-gold);">${esc(_inlineLutfStory.title)}</strong>
                    <button type="button" id="dh-e-close-lutf" class="btn btn-sm btn-ghost" style="min-height:24px;">✕</button>
                  </div>
                  ${_inlineLutfStory.body ? `<p class="text-xs text-secondary" style="margin:0 0 0.25rem;white-space:pre-line;">${esc(_inlineLutfStory.body)}</p>` : ''}
@@ -1109,27 +1061,6 @@
                </div>`
             : ''
         }
-
-        <!-- عدّاد الاستغفار الدائري في نهاية الوقفة -->
-        <div class="istighfar-entry-card">
-          <button type="button" id="dh-e-ist-formula" class="istighfar-entry-formula">
-            ${esc(ISTIGHFAR_FORMULAS[(d.istighfarFormulaIdx || 0) % ISTIGHFAR_FORMULAS.length])}
-          </button>
-          <button type="button" id="dh-e-ist-tap" class="istighfar-big-circle" aria-label="استغفار +1">
-            <svg class="istighfar-ring-svg" viewBox="0 0 104 104" aria-hidden="true">
-              <circle class="istighfar-ring-bg" cx="52" cy="52" r="46"></circle>
-              <circle id="dh-e-ist-ring" class="istighfar-ring-progress" cx="52" cy="52" r="46" style="stroke-dasharray:${circ.toFixed(2)};stroke-dashoffset:${(circ * (1 - ratio)).toFixed(2)};"></circle>
-            </svg>
-            <span class="istighfar-big-num">
-              <span id="dh-e-ist-num">${d.istighfarCount || 0}</span>
-              <span id="dh-e-ist-den" class="istighfar-big-den">/ ${d.istighfarGoal || 33}</span>
-            </span>
-          </button>
-          <div class="flex-row" style="gap:0.35rem;">
-            ${ISTIGHFAR_GOALS.map((g) => `<button type="button" class="istighfar-goal-pill ${g === (d.istighfarGoal || 33) ? 'active' : ''}" data-dh-eist-goal="${g}">${g}</button>`).join('')}
-            <button type="button" id="dh-e-ist-reset" class="btn btn-sm btn-ghost">↺</button>
-          </div>
-        </div>
       </div>
 
       <div class="entry-sticky-bar">
@@ -1161,7 +1092,7 @@
           <div class="field">
             <label>خطوات التدارك</label>
             <div class="choice-grid">
-              ${_M.Config.REMEDY_STEPS.map((rm) => `<button type="button" class="choice-pill ${(d.selectedRemedies || []).includes(rm) ? 'selected' : ''}" data-dh-rem="${esc(rm)}">${esc(rm)}</button>`).join('')}
+              ${_M.Config.REMEDY_PRESETS.map((rm) => `<button type="button" class="choice-pill ${(d.selectedRemedies || []).includes(rm) ? 'selected' : ''}" data-dh-rem="${esc(rm)}">${esc(rm)}</button>`).join('')}
             </div>
           </div>
           <div class="field">
@@ -1175,8 +1106,8 @@
         </div>
 
         <div class="section-card">
-          <div class="todo-add-row">
-            <input type="text" id="dh-br-todo-input" class="input" placeholder="+ خطوة عملية (To-Do)..." autocomplete="off" />
+          <div class="capture-row">
+            <input type="text" id="dh-br-todo-input" class="input" placeholder="+ خطوة عملية..." autocomplete="off" />
             <button type="button" id="dh-br-todo-add" class="btn btn-sm btn-primary">إضافة</button>
           </div>
           <div id="dh-br-todos-list" class="stack" style="gap:0.4rem;">${buildTodoRowsHTML(d.todos)}</div>
@@ -1187,7 +1118,7 @@
 
   function renderHashtagsManagerHTML() {
     const esc = _core.ui.escapeHTML;
-    const allTags = _M.Hashtags.collectAllTags(_M.Storage.getEntries());
+    const allTags = _M.Hashtags.getManagedTags(_M.Storage.getEntries());
     const q = _core.hashtags.normalizeArabic(_hmSearch);
     const filtered = q ? allTags.filter((t) => _core.hashtags.normalizeArabic(t.label).includes(q)) : allTags;
 
@@ -1207,13 +1138,13 @@
               ? filtered
                   .map(
                     (t) => `
-                    <div class="card flex-between" style="padding:0.7rem 0.9rem;">
+                    <div class="card flex-between" style="padding:0.68rem 0.9rem;">
                       <div>
                         <strong>#${esc(t.label)}</strong>
-                        <span class="text-xs text-muted" style="margin-inline-start:0.4rem;">(${t.count})</span>
+                        <span class="text-xs text-muted tabular" style="margin-inline-start:0.4rem;">(${t.count})</span>
                       </div>
                       <div class="flex-row" style="gap:0.3rem;">
-                        <button type="button" class="btn btn-sm btn-ghost" data-open-tag-explorer="${esc(t.label)}">🌐 الكل</button>
+                        <button type="button" class="btn btn-sm btn-ghost" data-open-tag-explorer="${esc(t.label)}">الكل</button>
                         <button type="button" class="btn btn-sm btn-secondary" data-dh-hm-rename="${esc(t.label)}">تعديل</button>
                         <button type="button" class="btn btn-sm btn-ghost" data-dh-hm-del="${esc(t.label)}" style="color:var(--status-danger);">حذف</button>
                       </div>
@@ -1265,66 +1196,36 @@
 
     if (_activeTab === 'dashboard') {
       _M.SessionTimer.syncDOM();
-      const pulseEl = _host.querySelector('#dashboard-today-pulse');
-      if (pulseEl && _core.ui.renderTodayPulseInto) _core.ui.renderTodayPulseInto(pulseEl);
     }
   }
 
-  /* ========================================================================
-     ربط الأحداث بتفويض واحد نظيف على حاوية المنصة
-     ======================================================================== */
   function attachEvents() {
     const onClick = async (ev) => {
       const t = ev.target;
 
-      // جلسة محاسبة النفس (المؤقت الوحيد في المنظومة)
-      if (t.closest('#session-toggle-btn')) {
-        _M.SessionTimer.toggleSession();
-        return;
-      }
-      if (t.closest('#session-finish-btn')) {
-        await _M.SessionTimer.finishSession();
-        return;
-      }
-      if (t.closest('#session-cancel-btn')) {
-        await _M.SessionTimer.cancelSession();
-        return;
-      }
+      if (t.closest('#session-toggle-btn')) { _M.SessionTimer.toggleSession(); return; }
+      if (t.closest('#session-finish-btn')) { await _M.SessionTimer.finishSession(); return; }
+      if (t.closest('#session-cancel-btn')) { await _M.SessionTimer.cancelSession(); return; }
 
       const tabBtn = t.closest('[data-dh-tab]');
-      if (tabBtn) {
-        _activeTab = tabBtn.dataset.dhTab;
-        render();
-        return;
-      }
+      if (tabBtn) { _activeTab = tabBtn.dataset.dhTab; render(); return; }
 
       if (t.closest('#dh-next-wisdom-btn')) {
-        const next = _M.SpiritualData.getRandomWisdom(_wisdomId);
+        const next = _M.SpiritualData.getRandom(_wisdomId);
         _wisdomId = next.id;
         const tagEl = _host.querySelector('#dh-wisdom-tag');
         const txtEl = _host.querySelector('#dh-wisdom-text');
         const srcEl = _host.querySelector('#dh-wisdom-source');
-        if (tagEl) tagEl.textContent = `${next.type === 'quran' ? 'قرآن كريم' : 'رواية مأثورة'} • ${next.themeLabel}`;
+        if (tagEl) tagEl.textContent = `${next.type === 'quran' ? 'قرآن كريم' : 'رواية مأثورة'} · ${next.themeLabel}`;
         if (txtEl) txtEl.textContent = next.text;
         if (srcEl) srcEl.textContent = next.source;
         return;
       }
 
-      if (t.closest('#dh-dash-new-entry') || t.closest('#dh-empty-new-entry')) {
-        openEntryPage(null);
-        return;
-      }
-      if (t.closest('#dh-resume-draft-btn')) {
-        openEntryPage(null, true);
-        return;
-      }
-      if (t.closest('#dh-discard-draft-btn')) {
-        _M.Storage.clearEntryDraft();
-        render();
-        return;
-      }
+      if (t.closest('#dh-dash-new-entry') || t.closest('#dh-empty-new-entry')) { openEntryPage(null); return; }
+      if (t.closest('#dh-resume-draft-btn')) { openEntryPage(null, true); return; }
+      if (t.closest('#dh-discard-draft-btn')) { _M.Storage.clearEntryDraft(); render(); return; }
 
-      // عدّاد الاستغفار في السكينة (تحديث جراحي)
       if (t.closest('#dh-dash-ist-tap')) {
         const st = _M.Storage.loadDashIstighfar();
         st.count = Number(st.count || 0) + 1;
@@ -1357,7 +1258,6 @@
         return;
       }
 
-      // إجراءات بطاقة الوقفة
       const quickRep = t.closest('[data-dh-quick-repent]');
       if (quickRep) {
         ev.stopPropagation();
@@ -1380,76 +1280,37 @@
         return;
       }
       const openBr = t.closest('[data-dh-open-branch]');
-      if (openBr) {
-        ev.stopPropagation();
-        openActionPlanBranch(openBr.dataset.dhOpenBranch);
-        return;
-      }
+      if (openBr) { ev.stopPropagation(); openActionPlanBranch(openBr.dataset.dhOpenBranch); return; }
       const openEn = t.closest('[data-dh-open-entry]');
-      if (openEn) {
-        openEntryPage(openEn.dataset.dhOpenEntry);
-        return;
-      }
+      if (openEn) { openEntryPage(openEn.dataset.dhOpenEntry); return; }
 
-      // السجل والهاشتاجات
-      if (t.closest('#dh-log-toggle-filters')) {
-        _logFiltersOpen = !_logFiltersOpen;
-        render();
-        return;
-      }
-      if (t.closest('#dh-clear-logtag')) {
-        _logTag = '';
-        render();
-        return;
-      }
-      if (t.closest('#dh-open-hm-btn')) {
-        openHashtagsManager();
-        return;
-      }
+      if (t.closest('#dh-log-toggle-filters')) { _logFiltersOpen = !_logFiltersOpen; render(); return; }
+      if (t.closest('#dh-clear-logtag')) { _logTag = ''; render(); return; }
+      if (t.closest('#dh-open-hm-btn')) { openHashtagsManager(); return; }
 
-      // العهود
       const covCheck = t.closest('[data-dh-cov-check]');
       if (covCheck) {
         await _M.Storage.checkInCovenant(covCheck.dataset.dhCovCheck);
         _core.ui.haptic(16);
         _core.refreshShelf();
         render();
-        _core.ui.toast('ثبّتك الله — تم تسجيل ثبات اليوم.', 'success', 2000);
+        _core.ui.toast('تم تسجيل ثبات اليوم.', 'success', 2000);
         return;
       }
       const covDel = t.closest('[data-dh-cov-del]');
       if (covDel) {
         const ok = await _core.ui.modal({ title: 'حذف العهد', message: 'هل تريد حذف هذا العهد؟', confirmText: 'حذف', danger: true });
-        if (ok) {
-          await _M.Storage.deleteCovenant(covDel.dataset.dhCovDel);
-          render();
-        }
+        if (ok) { await _M.Storage.deleteCovenant(covDel.dataset.dhCovDel); render(); }
         return;
       }
 
-      // النفحات
       const spF = t.closest('[data-dh-sp-f]');
-      if (spF) {
-        _spFilter = spF.dataset.dhSpF;
-        render();
-        return;
-      }
+      if (spF) { _spFilter = spF.dataset.dhSpF; render(); return; }
       const spDel = t.closest('[data-dh-sp-del]');
-      if (spDel) {
-        _M.SpiritualData.deleteCustomItem(spDel.dataset.dhSpDel);
-        render();
-        return;
-      }
+      if (spDel) { _M.SpiritualData.deleteCustom(spDel.dataset.dhSpDel); render(); return; }
 
-      // صفحة الوقفة المستقلة
-      if (t.closest('#dh-e-back') || t.closest('#dh-e-cancel')) {
-        await requestCloseEntryPage();
-        return;
-      }
-      if (t.closest('#dh-e-top-save') || t.closest('#dh-e-bottom-save')) {
-        await saveEntryFromEditor();
-        return;
-      }
+      if (t.closest('#dh-e-back') || t.closest('#dh-e-cancel')) { await requestCloseEntryPage(); return; }
+      if (t.closest('#dh-e-top-save') || t.closest('#dh-e-bottom-save')) { await saveEntryFromEditor(); return; }
       if (t.closest('#dh-e-delete') && _draft?.editingId) {
         const ok = await _core.ui.modal({ title: 'حذف الوقفة', message: 'هل تريد حذف هذه الوقفة نهائياً؟', confirmText: 'حذف', danger: true });
         if (ok) {
@@ -1463,10 +1324,8 @@
         }
         return;
       }
-      if (t.closest('#dh-e-open-branch')) {
-        openActionPlanBranch(null);
-        return;
-      }
+      if (t.closest('#dh-e-open-branch')) { openActionPlanBranch(null); return; }
+
       const eStatus = t.closest('[data-dh-estatus]');
       if (eStatus && _draft) {
         _draft.status = eStatus.dataset.dhEstatus;
@@ -1534,7 +1393,6 @@
         return;
       }
 
-      // مهام To-Do داخل الوقفة وفرع الخطة
       if (t.closest('#dh-e-todo-add') || t.closest('#dh-br-todo-add')) {
         const inp = _host.querySelector(t.closest('#dh-br-todo-add') ? '#dh-br-todo-input' : '#dh-e-todo-input');
         const txt = inp ? inp.value.trim() : '';
@@ -1580,7 +1438,6 @@
         return;
       }
 
-      // جسور التكامل داخل الوقفة
       if (t.closest('#dh-e-send-basira') && _draft) {
         syncDraftInputs();
         const trigTxt = (_draft.selectedTriggers || []).length ? `المحفّزات: ${_draft.selectedTriggers.join('، ')}` : '';
@@ -1597,21 +1454,12 @@
       }
       if (t.closest('#dh-e-pull-lutf')) {
         const story = _core.intents.query('shukr', 'randomLutf');
-        if (story) {
-          _inlineLutfStory = story;
-          render();
-        } else {
-          _core.ui.toast('أضف موقفاً في خزانة اللطف بمنصة الشكر ليظهر لك هنا.', 'info');
-        }
+        if (story) { _inlineLutfStory = story; render(); }
+        else _core.ui.toast('أضف موقفاً في خزانة اللطف بالشكر ليظهر هنا.', 'info');
         return;
       }
-      if (t.closest('#dh-e-close-lutf')) {
-        _inlineLutfStory = null;
-        render();
-        return;
-      }
+      if (t.closest('#dh-e-close-lutf')) { _inlineLutfStory = null; render(); return; }
 
-      // عدّاد الاستغفار الدائري داخل الوقفة (تحديث جراحي)
       if (t.closest('#dh-e-ist-tap') && _draft) {
         _draft.istighfarCount = Number(_draft.istighfarCount || 0) + 1;
         _core.ui.haptic(14);
@@ -1639,17 +1487,9 @@
         return;
       }
 
-      // فرع خطة الإصلاح وإدارة الهاشتاجات
-      if (t.closest('#dh-br-back') || t.closest('#dh-br-save')) {
-        closeActionPlanBranch();
-        return;
-      }
-      if (t.closest('#dh-hm-back')) {
-        _subMode = null;
-        _core.nav.closeSubpage(false);
-        render();
-        return;
-      }
+      if (t.closest('#dh-br-back') || t.closest('#dh-br-save')) { closeActionPlanBranch(); return; }
+      if (t.closest('#dh-hm-back')) { _subMode = null; _core.nav.closeSubpage(false); render(); return; }
+
       const hmRename = t.closest('[data-dh-hm-rename]');
       if (hmRename) {
         const oldTag = hmRename.dataset.dhHmRename;
@@ -1661,7 +1501,7 @@
           promptDefault: oldTag,
         });
         if (newTag && newTag.trim() && newTag.trim() !== oldTag) {
-          await _M.Storage.renameHashtagAcrossEntries(oldTag, newTag.trim());
+          await _M.Hashtags.renameManagedTag(oldTag, newTag.trim());
           render();
           _core.ui.toast('تم تحديث الهاشتاج.', 'success');
         }
@@ -1672,7 +1512,7 @@
         const tag = hmDel.dataset.dhHmDel;
         const ok = await _core.ui.modal({ title: 'حذف الهاشتاج', message: `حذف #${tag} من جميع الوقفات؟`, confirmText: 'حذف', danger: true });
         if (ok) {
-          await _M.Storage.deleteHashtagAcrossEntries(tag);
+          await _M.Hashtags.deleteManagedTag(tag);
           render();
         }
       }
@@ -1687,12 +1527,12 @@
         await _M.Storage.saveCovenant({ title, replacementHabit: habit });
         _core.refreshShelf();
         render();
-        _core.ui.toast('تم تثبيت العهد بنجاح.', 'success');
+        _core.ui.toast('تم تثبيت العهد.', 'success');
       } else if (ev.target.id === 'dh-sp-add-form') {
         ev.preventDefault();
         const text = _host.querySelector('#dh-sp-text')?.value.trim();
         if (!text) return;
-        _M.SpiritualData.addCustomItem({
+        _M.SpiritualData.addCustom({
           type: _host.querySelector('#dh-sp-type')?.value || 'hadith',
           themeLabel: _host.querySelector('#dh-sp-theme')?.value.trim() || 'نفحة',
           text,
@@ -1787,21 +1627,18 @@
     ];
   }
 
-  /* ========================================================================
-     تعريف عقد المنصة القياسي لـ ManasatCore v6.0
-     ======================================================================== */
   const DhunubPlatform = {
     id: 'dhunub',
-    name: 'منصة الذنوب',
+    name: 'الذنوب',
     subtitle: 'محاسبة النفس والتوبة والمتابعة',
-    icon: '🌿',
-    version: '2.0.0',
+    icon: '○',
+    version: '2.1.0',
     accent: '#1E5647',
     accentHover: '#164236',
     accentDark: '#4DA88D',
     accentDarkHover: '#61BB9F',
-    accentSoft: 'rgba(30, 86, 71, 0.11)',
-    accentBorder: 'rgba(30, 86, 71, 0.28)',
+    accentSoft: 'rgba(30, 86, 71, 0.10)',
+    accentBorder: 'rgba(30, 86, 71, 0.26)',
 
     styles: `
       [data-platform="dhunub"] .dh-tabs-bar {
@@ -1821,11 +1658,8 @@
     supportedIntents: ['create-entry', 'open-entry'],
 
     handleIntent(_core, action, payload = {}) {
-      if (action === 'open-entry' && payload.id) {
-        openEntryPage(payload.id);
-      } else if (action === 'create-entry') {
-        openEntryPageWithPreset(payload);
-      }
+      if (action === 'open-entry' && payload.id) openEntryPage(payload.id);
+      else if (action === 'create-entry') openEntryPageWithPreset(payload);
     },
 
     getBadge() {
@@ -1844,7 +1678,7 @@
         entries.filter((e) => toLocalYMD(e.createdAt) === todayYMD).length +
         sessions.filter((s) => toLocalYMD(s.date) === todayYMD).length +
         covenants.filter((c) => c.lastCheckedDate === todayYMD).length;
-      return { label: 'محاسبة اليوم', done: total > 0, count: total };
+      return { label: 'الذنوب', done: total > 0, count: total };
     },
 
     getDailySignals(_core, fromYMD, toYMD) {
@@ -1909,12 +1743,8 @@
     },
 
     openSearchResult(_core, item) {
-      if (item.type === 'entry') {
-        openEntryPage(item.id);
-      } else if (item.type === 'covenant') {
-        _activeTab = 'covenants';
-        render();
-      }
+      if (item.type === 'entry') openEntryPage(item.id);
+      else if (item.type === 'covenant') { _activeTab = 'covenants'; render(); }
     },
 
     getInsights(_core, rangeDays) {
@@ -1927,10 +1757,10 @@
       const summary = M.Analytics.computeSummary(entries, M.Storage.getSessions(), M.Storage.getCovenants(), all);
       return {
         totalCount: entries.length,
-        summaryLine: `${summary.steadfastDays} يوم ثبات • مراجعة ${summary.reviewRate}%`,
+        summaryLine: `${summary.steadfastDays} يوم ثبات · مراجعة ${summary.reviewRate}%`,
         activityDates: entries.map((e) => e.occurredAt || e.createdAt),
         kpis: [
-          { label: 'أيام الثبات', value: `${summary.steadfastDays} يوم` },
+          { label: 'أيام الثبات', value: `${summary.steadfastDays}` },
           { label: 'المراجعة', value: `${summary.reviewRate}%` },
           { label: 'الوقفات', value: String(entries.length) },
         ],

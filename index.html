@@ -7,18 +7,18 @@
   <meta name="theme-color" content="#1E5647" />
   <title>المراجعة</title>
 
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231E5647'/%3E%3Cpath d='M32 13C24 23 19 30 19 38a13 13 0 0 0 26 0c0-8-5-15-13-25z' fill='none' stroke='%23FAF8F3' stroke-width='3.2'/%3E%3Ccircle cx='32' cy='38' r='4' fill='%23D4AE6A'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="./manifest.json?v=14" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231E5647'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23FAF9F7' stroke-width='2.6'/%3E%3Cpath d='M32 16v32M16 32h32' stroke='%23FAF9F7' stroke-opacity='0.35' stroke-width='1.8'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23C9A25B'/%3E%3C/svg%3E" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./assets/css/tokens.css" />
-  <link rel="stylesheet" href="./assets/css/base.css" />
-  <link rel="stylesheet" href="./assets/css/animations.css" />
-  <link rel="stylesheet" href="./assets/css/components.css" />
-  <link rel="stylesheet" href="./assets/css/print.css" />
+  <link rel="stylesheet" href="./assets/css/tokens.css?v=14" />
+  <link rel="stylesheet" href="./assets/css/base.css?v=14" />
+  <link rel="stylesheet" href="./assets/css/animations.css?v=14" />
+  <link rel="stylesheet" href="./assets/css/components.css?v=14" />
+  <link rel="stylesheet" href="./assets/css/print.css?v=14" />
 </head>
 <body>
 
@@ -26,9 +26,10 @@
   <section id="lock-screen" class="lock-screen" aria-label="شاشة القفل والأمان">
     <div class="lock-card anim-fade-up">
       <div class="lock-emblem" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3C8.5 8 6 11.5 6 15a6 6 0 0 0 12 0c0-3.5-2.5-7-6-12z"></path>
-          <circle cx="12" cy="15" r="1.6" fill="#D4AE6A" stroke="none"></circle>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8"></circle>
+          <path d="M12 4v16M4 12h16" stroke-opacity="0.35"></path>
+          <circle cx="12" cy="12" r="2.2" fill="#C9A25B" stroke="none"></circle>
         </svg>
       </div>
       <h1 id="lock-title" class="lock-title">المراجعة</h1>
@@ -46,7 +47,7 @@
         <div id="lock-error" class="text-xs hidden" style="color: var(--status-danger); font-weight: 600;"></div>
 
         <button type="submit" id="lock-submit-btn" class="btn btn-primary" style="width: 100%;">دخول</button>
-        <button type="button" id="lock-biometric-btn" class="btn btn-gold hidden" style="width: 100%;">🔐 الدخول بالبصمة</button>
+        <button type="button" id="lock-biometric-btn" class="btn btn-gold hidden" style="width: 100%;">الدخول بالبصمة</button>
         <button type="button" id="lock-bypass-btn" class="btn btn-ghost hidden" style="width: 100%;">الدخول بدون كلمة مرور</button>
         <button type="button" id="lock-forgot-btn" class="btn btn-ghost hidden" style="width: 100%; font-size: var(--text-xs); color: var(--text-muted);">نسيت كلمة المرور؟</button>
       </form>
@@ -56,12 +57,14 @@
   <!-- 2. النواة الموحّدة -->
   <div id="app-shell" class="app-shell hidden">
 
-    <!-- الشريط العلوي المدمج والهادئ -->
+    <!-- الشريط العلوي المدمج الهادئ -->
     <header class="app-header">
       <div class="container header-inner">
         <div class="brand">
-          <button type="button" id="shelf-toggle-btn" class="btn btn-icon" title="القائمة والمنصات" aria-label="فتح القائمة الجانبية">☰</button>
-          <div id="shell-brand-mark" class="brand-mark" aria-hidden="true">🎯</div>
+          <button type="button" id="shelf-toggle-btn" class="btn btn-icon" title="القائمة والمنصات" aria-label="فتح القائمة الجانبية">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="15" y2="17"></line></svg>
+          </button>
+          <span id="shell-brand-dot" class="brand-dot" aria-hidden="true"></span>
           <div class="brand-text">
             <span id="shell-brand-title" class="brand-title">المراجعة</span>
             <span id="shell-brand-subtitle" class="brand-subtitle"></span>
@@ -69,13 +72,19 @@
         </div>
 
         <div class="header-actions">
-          <button type="button" id="global-search-btn" class="btn btn-icon" title="بحث شامل (Ctrl+K)" aria-label="بحث شامل">🔍</button>
-          <button type="button" id="theme-toggle-btn" class="btn btn-icon" title="تبديل المظهر" aria-label="تبديل المظهر">🌙</button>
-          <button type="button" id="lock-now-btn" class="btn btn-icon" title="قفل فوري" aria-label="قفل فوري">🔒</button>
+          <button type="button" id="global-search-btn" class="btn btn-icon" title="بحث شامل (Ctrl+K)" aria-label="بحث شامل">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>
+          </button>
+          <button type="button" id="theme-toggle-btn" class="btn btn-icon" title="تبديل المظهر" aria-label="تبديل المظهر">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          </button>
+          <button type="button" id="lock-now-btn" class="btn btn-icon" title="قفل فوري" aria-label="قفل فوري">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          </button>
         </div>
       </div>
 
-      <!-- شريط التبديل السريع الهادئ بين المنصات -->
+      <!-- شريط التبديل السريع النظيف -->
       <div id="quick-switcher-bar" class="quick-switcher-bar">
         <div class="container">
           <div id="quick-switcher-scroll" class="quick-switcher-scroll" aria-label="التبديل السريع بين المنصات"></div>
@@ -83,52 +92,35 @@
       </div>
     </header>
 
-    <!-- ==================================================================
-         السطح الموحّد 1: مرصد الرؤى الشاملة (3 تبويبات نظيفة)
-         ================================================================== -->
-    <main id="view-shell-insights" class="container shell-surface-main hidden" aria-label="مرصد الرؤى الشاملة">
-      <div class="stack" style="gap:0.85rem;">
+    <!-- السطح الموحّد 1: المرصد (3 تبويبات نظيفة) -->
+    <main id="view-shell-insights" class="container shell-surface-main hidden" aria-label="المرصد">
+      <div class="stack" style="gap:0.8rem;">
         <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
-          <div class="flex-row" style="gap:0.3rem;">
+          <div class="flex-row" style="gap:0.28rem;">
             <button type="button" class="choice-pill" data-insights-range="7">7 أيام</button>
             <button type="button" class="choice-pill selected" data-insights-range="30">30 يوماً</button>
             <button type="button" class="choice-pill" data-insights-range="365">سنة</button>
             <button type="button" class="choice-pill" data-insights-range="all">الكل</button>
           </div>
-          <button type="button" id="ins-full-pdf-btn" class="btn btn-sm btn-secondary">📄 تصدير PDF شامل</button>
+          <button type="button" id="ins-full-pdf-btn" class="btn btn-sm btn-secondary">تصدير PDF شامل</button>
         </div>
 
         <div class="kpi-strip">
-          <div class="kpi-cell">
-            <span id="ins-total-days" class="kpi-cell-val accent">0 يوم</span>
-            <span class="kpi-cell-lbl">أيام الحضور</span>
-          </div>
-          <div class="kpi-cell">
-            <span id="ins-total-streak" class="kpi-cell-val gold">0 يوم</span>
-            <span class="kpi-cell-lbl">سلسلة متواصلة</span>
-          </div>
-          <div class="kpi-cell">
-            <span id="ins-total-records" class="kpi-cell-val">0</span>
-            <span class="kpi-cell-lbl">إجمالي القيود</span>
-          </div>
-          <div class="kpi-cell">
-            <span id="ins-active-platforms" class="kpi-cell-val success">0 / 4</span>
-            <span class="kpi-cell-lbl">منصات نشطة</span>
-          </div>
+          <div class="kpi-cell"><span id="ins-total-days" class="kpi-cell-val accent">0 يوم</span><span class="kpi-cell-lbl">أيام الحضور</span></div>
+          <div class="kpi-cell"><span id="ins-total-streak" class="kpi-cell-val gold">0 يوم</span><span class="kpi-cell-lbl">سلسلة متواصلة</span></div>
+          <div class="kpi-cell"><span id="ins-total-records" class="kpi-cell-val">0</span><span class="kpi-cell-lbl">إجمالي القيود</span></div>
+          <div class="kpi-cell"><span id="ins-active-platforms" class="kpi-cell-val success">0 / 4</span><span class="kpi-cell-lbl">منصات نشطة</span></div>
         </div>
 
         <div class="obs-tabs" role="tablist">
-          <button type="button" class="obs-tab-btn active" data-obs-tab="overview">النظرة الشاملة</button>
+          <button type="button" class="obs-tab-btn active" data-obs-tab="overview">نظرة عامة</button>
           <button type="button" class="obs-tab-btn" data-obs-tab="calendar">الشهري والسنوي</button>
           <button type="button" class="obs-tab-btn" data-obs-tab="deep">الارتباط والوسوم</button>
         </div>
 
-        <!-- تبويب 1: النظرة الشاملة -->
-        <div id="obs-panel-overview" class="stack" style="gap:0.85rem;">
+        <div id="obs-panel-overview" class="stack" style="gap:0.8rem;">
           <div class="card">
-            <div class="card-header" style="margin-bottom:0.65rem;">
-              <h3 class="card-title">رادار التوازن الرباعي</h3>
-            </div>
+            <div class="card-header" style="margin-bottom:0.65rem;"><h3 class="card-title">توازن المحاور الأربعة</h3></div>
             <div id="ins-radar-body"></div>
           </div>
 
@@ -136,14 +128,14 @@
             <div class="card-header" style="margin-bottom:0.65rem;flex-wrap:wrap;">
               <div>
                 <h3 class="card-title">خريطة الحضور</h3>
-                <span id="ins-heatmap-summary" class="text-xs text-muted">اضغط أي يوم لفتح تشريح اليوم 360°</span>
+                <span id="ins-heatmap-summary" class="text-xs text-muted">اضغط أي يوم لفتح تفاصيله</span>
               </div>
-              <div class="flex-row" style="gap:0.3rem;">
+              <div class="flex-row" style="gap:0.28rem;">
                 <button type="button" class="choice-pill selected" data-hm-mode="28">28 يوماً</button>
                 <button type="button" class="choice-pill" data-hm-mode="365">365 يوماً</button>
               </div>
             </div>
-            <div id="ins-heatmap-filters" class="choice-grid" style="margin-bottom:0.75rem;"></div>
+            <div id="ins-heatmap-filters" class="choice-grid" style="margin-bottom:0.7rem;"></div>
             <div id="ins-heatmap-grid" class="heatmap-grid"></div>
             <div id="ins-heatmap-annual-wrap" class="hidden"></div>
           </div>
@@ -151,12 +143,11 @@
           <div id="ins-platform-cards" class="grid grid-2"></div>
         </div>
 
-        <!-- تبويب 2: الملخص الشهري والسنوي -->
-        <div id="obs-panel-calendar" class="stack hidden" style="gap:0.85rem;">
+        <div id="obs-panel-calendar" class="stack hidden" style="gap:0.8rem;">
           <div class="card">
             <div class="card-header" style="margin-bottom:0.7rem;flex-wrap:wrap;">
               <h3 id="ins-hijri-digest-title" class="card-title">ملخص الشهر الهجري</h3>
-              <div class="flex-row" style="gap:0.4rem;">
+              <div class="flex-row" style="gap:0.35rem;">
                 <div class="period-stepper">
                   <button type="button" id="ins-month-prev-btn" class="period-step-btn" aria-label="الشهر السابق">▶</button>
                   <span id="ins-month-step-label" class="period-step-label">الحالي</span>
@@ -171,8 +162,8 @@
           <div class="card">
             <div class="card-header" style="margin-bottom:0.7rem;flex-wrap:wrap;">
               <h3 id="ins-annual-digest-title" class="card-title">الملخص السنوي</h3>
-              <div class="flex-row" style="gap:0.4rem;">
-                <div class="flex-row" style="gap:0.25rem;">
+              <div class="flex-row" style="gap:0.35rem;">
+                <div class="flex-row" style="gap:0.22rem;">
                   <button type="button" class="choice-pill selected" data-annual-cal="hijri">هجري</button>
                   <button type="button" class="choice-pill" data-annual-cal="gregorian">ميلادي</button>
                 </div>
@@ -188,16 +179,15 @@
           </div>
         </div>
 
-        <!-- تبويب 3: الارتباط والوسوم والتوزيع -->
-        <div id="obs-panel-deep" class="stack hidden" style="gap:0.85rem;">
+        <div id="obs-panel-deep" class="stack hidden" style="gap:0.8rem;">
           <div class="card">
-            <h3 class="card-title" style="margin-bottom:0.65rem;">قراءة السبب والنتيجة بين المنصات</h3>
-            <div id="ins-correlations-list" class="stack" style="gap:0.5rem;"></div>
+            <h3 class="card-title" style="margin-bottom:0.65rem;">السبب والنتيجة بين المنصات</h3>
+            <div id="ins-correlations-list" class="stack" style="gap:0.45rem;"></div>
           </div>
 
           <div class="card">
             <div class="card-header" style="margin-bottom:0.65rem;">
-              <h3 class="card-title">جاذبية الهاشتاجات عبر المنصات</h3>
+              <h3 class="card-title">جاذبية الهاشتاجات</h3>
               <button type="button" class="btn btn-sm btn-ghost" data-open-tag-explorer="">استكشاف الكل ←</button>
             </div>
             <div id="ins-tag-gravity-body"></div>
@@ -211,15 +201,13 @@
       </div>
     </main>
 
-    <!-- ==================================================================
-         السطح الموحّد 2: تشريح اليوم الكامل 360°
-         ================================================================== -->
-    <main id="view-shell-day-xray" class="container shell-surface-main hidden" aria-label="تشريح اليوم">
+    <!-- السطح الموحّد 2: تشريح اليوم -->
+    <main id="view-shell-day-xray" class="container shell-surface-main hidden" aria-label="تفاصيل اليوم">
       <div class="subpage-header">
         <div class="subpage-title-group">
           <button type="button" id="xray-back-btn" class="back-btn"><span>→</span><span>المرصد</span></button>
           <div style="min-width:0;">
-            <h2 id="xray-date-title" class="subpage-title">تشريح اليوم</h2>
+            <h2 id="xray-date-title" class="subpage-title">تفاصيل اليوم</h2>
             <span id="xray-date-sub" class="subpage-subtitle"></span>
           </div>
         </div>
@@ -236,19 +224,17 @@
       </div>
     </main>
 
-    <!-- ==================================================================
-         السطح الموحّد 3: استيراد وإدارة المنصات المستقلة
-         ================================================================== -->
+    <!-- السطح الموحّد 3: إدارة المنصات -->
     <main id="view-shell-plugins" class="container shell-surface-main hidden" aria-label="إدارة المنصات">
       <div class="workspace-narrow stack">
         <div class="card stack" style="gap:0.75rem;">
           <div class="flex-between">
             <h2 class="card-title">إضافة أو تحديث منصة (.platform.js)</h2>
-            <button type="button" id="plugin-import-file-btn" class="btn btn-sm btn-primary">📂 اختيار ملف</button>
+            <button type="button" id="plugin-import-file-btn" class="btn btn-sm btn-primary">اختيار ملف</button>
           </div>
           <input type="file" id="plugin-file-input" accept=".js,application/javascript,text/javascript" class="hidden" />
           <details class="clean-details">
-            <summary>أو لصق كود المنصة مباشرة</summary>
+            <summary>لصق كود المنصة مباشرة</summary>
             <div class="clean-details-body">
               <textarea id="plugin-paste-code" class="textarea" style="min-height:90px;font-family:var(--font-mono);font-size:0.78rem;direction:ltr;" placeholder="// الصق كود .platform.js هنا..."></textarea>
               <button type="button" id="plugin-import-paste-btn" class="btn btn-sm btn-secondary">تثبيت الكود</button>
@@ -256,16 +242,14 @@
           </details>
         </div>
 
-        <div class="stack" style="gap:0.65rem;">
-          <h3 style="margin:0;font-size:var(--text-base);">المنصات المثبّتة</h3>
-          <div id="plugins-installed-list" class="stack" style="gap:0.6rem;"></div>
+        <div class="stack" style="gap:0.6rem;">
+          <h3 class="section-heading">المنصات المثبّتة</h3>
+          <div id="plugins-installed-list" class="stack" style="gap:0.55rem;"></div>
         </div>
       </div>
     </main>
 
-    <!-- ==================================================================
-         السطح الموحّد 4: الإعدادات والأمان والنسخ والمزامنة الموحّدة
-         ================================================================== -->
+    <!-- السطح الموحّد 4: الإعدادات -->
     <main id="view-shell-settings" class="container shell-surface-main hidden" aria-label="الإعدادات">
       <div class="workspace-narrow stack">
 
@@ -292,16 +276,16 @@
           </div>
 
           <div class="toggle-row">
-            <div><strong>شريط التبديل السريع بين المنصات</strong></div>
+            <div><strong>شريط التبديل السريع</strong></div>
             <label class="switch">
               <input type="checkbox" id="setting-quick-switcher" checked />
               <span class="switch-slider"></span>
             </label>
           </div>
 
-          <div class="flex-between" style="padding-top:0.25rem;border-top:1px solid var(--border-subtle);flex-wrap:wrap;gap:0.5rem;">
-            <span class="text-xs text-secondary">تعديل التاريخ الهجري: <strong id="settings-hijri-preview"></strong></span>
-            <div class="flex-row" style="gap:0.25rem;">
+          <div class="flex-between" style="padding-top:0.35rem;border-top:1px solid var(--border-subtle);flex-wrap:wrap;gap:0.5rem;">
+            <span class="text-xs text-secondary">التاريخ الهجري: <strong id="settings-hijri-preview"></strong></span>
+            <div class="flex-row" style="gap:0.22rem;">
               <button type="button" class="choice-pill" data-hijri-offset="-2">-2</button>
               <button type="button" class="choice-pill" data-hijri-offset="-1">-1</button>
               <button type="button" class="choice-pill" data-hijri-offset="0">0</button>
@@ -315,9 +299,9 @@
           <h2 class="card-title">النسخ الاحتياطي الشامل لكل المنصات</h2>
           <div id="backup-inventory-box" class="backup-inv-grid"></div>
           <div class="flex-row">
-            <button type="button" id="export-json-btn" class="btn btn-sm btn-primary">⬇️ تصدير JSON شامل</button>
-            <button type="button" id="export-enc-json-btn" class="btn btn-sm btn-secondary">🔐 تصدير مشفّر (AES)</button>
-            <button type="button" id="import-json-btn" class="btn btn-sm btn-secondary">⬆️ استيراد ودمج</button>
+            <button type="button" id="export-json-btn" class="btn btn-sm btn-primary">تصدير JSON شامل</button>
+            <button type="button" id="export-enc-json-btn" class="btn btn-sm btn-secondary">تصدير مشفّر (AES)</button>
+            <button type="button" id="import-json-btn" class="btn btn-sm btn-secondary">استيراد ودمج</button>
             <input type="file" id="import-json-file" accept=".json" class="hidden" />
           </div>
         </div>
@@ -344,12 +328,12 @@
               <input type="checkbox" id="pdf-hide-details" />
               <span>إخفاء التفاصيل الحساسة</span>
             </label>
-            <button type="button" id="export-pdf-btn" class="btn btn-sm btn-gold">📄 توليد وطباعة PDF</button>
+            <button type="button" id="export-pdf-btn" class="btn btn-sm btn-gold">توليد وطباعة PDF</button>
           </div>
         </div>
 
         <details class="clean-details">
-          <summary>☁️ المزامنة السحابية (GitHub Secret Gist)</summary>
+          <summary>المزامنة السحابية (GitHub Secret Gist)</summary>
           <div class="clean-details-body">
             <div id="gh-sync-status-line" class="text-xs text-muted"></div>
             <div class="field">
@@ -380,15 +364,15 @@
             </div>
             <div class="flex-row">
               <button type="button" id="gh-save-config-btn" class="btn btn-sm btn-secondary">حفظ الإعداد</button>
-              <button type="button" id="gh-push-btn" class="btn btn-sm btn-primary">⬆️ رفع للسحابة</button>
-              <button type="button" id="gh-pull-btn" class="btn btn-sm btn-secondary">⬇️ سحب ودمج</button>
+              <button type="button" id="gh-push-btn" class="btn btn-sm btn-primary">رفع للسحابة</button>
+              <button type="button" id="gh-pull-btn" class="btn btn-sm btn-secondary">سحب ودمج</button>
               <button type="button" id="gh-disconnect-btn" class="btn btn-sm btn-ghost">فصل</button>
             </div>
           </div>
         </details>
 
         <details class="clean-details">
-          <summary>🔒 القفل وكلمة المرور وبصمة الهاتف</summary>
+          <summary>القفل وكلمة المرور وبصمة الهاتف</summary>
           <div class="clean-details-body">
             <div class="toggle-row">
               <span class="text-xs"><strong>تفعيل القفل بكلمة مرور</strong></span>
@@ -408,7 +392,7 @@
             </div>
             <div class="flex-row">
               <button type="button" id="change-password-btn" class="btn btn-sm btn-secondary">تغيير كلمة المرور</button>
-              <button type="button" id="enable-biometric-btn" class="btn btn-sm btn-gold">تفعيل بصمة الهاتف</button>
+              <button type="button" id="enable-biometric-btn" class="btn btn-sm btn-gold">تفعيل البصمة</button>
               <button type="button" id="disable-biometric-btn" class="btn btn-sm btn-ghost hidden">إلغاء البصمة</button>
             </div>
             <div id="biometric-status-text" class="text-xs text-muted"></div>
@@ -428,7 +412,7 @@
     <!-- الحاوية الموحّدة لجميع المنصات المستقلة -->
     <main id="platform-host-root" class="container shell-surface-main" aria-live="polite"></main>
 
-    <!-- الشريط السفلي والزر العائم الموحّدان لجميع المنصات على الموبايل -->
+    <!-- الشريط السفلي والزر العائم الموحّدان للموبايل -->
     <nav id="plugin-bottom-nav" class="mobile-bottom-nav hidden" aria-label="تنقل المنصة"></nav>
     <button type="button" id="plugin-fab-btn" class="mobile-fab hidden" aria-label="إضافة سريعة"></button>
   </div>
@@ -445,7 +429,7 @@
     </div>
   </div>
 
-  <!-- نافذة مستكشف الهاشتاجات الشامل -->
+  <!-- نافذة مستكشف الهاشتاجات -->
   <div id="tag-explorer-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="مستكشف الهاشتاجات">
     <div class="gsearch-card">
       <div class="flex-between">
@@ -457,52 +441,52 @@
     </div>
   </div>
 
-  <!-- الرف الجانبي الموحّد -->
-  <aside id="side-shelf-backdrop" class="shelf-backdrop hidden" aria-hidden="true">
-    <div class="side-shelf" role="dialog" aria-modal="true" aria-label="قائمة المنصات">
+  <!-- الرف الجانبي الموحّد (مطابق 100% لكلاسات components.css!) -->
+  <aside id="side-shelf-backdrop" class="side-shelf-backdrop hidden" aria-hidden="true">
+    <div class="side-shelf-panel" role="dialog" aria-modal="true" aria-label="القائمة والمنصات">
       <div class="shelf-header">
         <div>
-          <strong style="font-size:var(--text-base);">المراجعة</strong>
-          <div class="text-xs text-muted"><span id="shelf-platforms-count">4</span> منصات</div>
+          <strong class="shelf-brand-title">المراجعة</strong>
+          <div class="shelf-brand-sub"><span id="shelf-platforms-count">4</span> منصات</div>
         </div>
         <button type="button" id="shelf-close-btn" class="btn btn-icon" aria-label="إغلاق">✕</button>
       </div>
 
-      <div class="shelf-scroll">
-        <div id="shelf-today-pulse" class="today-pulse-bar" style="padding:0 0.25rem 0.65rem;"></div>
+      <div class="shelf-body">
+        <div id="shelf-today-pulse" class="today-pulse-bar" style="margin-bottom:0.75rem;"></div>
 
         <div class="shelf-section-label">المنصات</div>
         <div id="shelf-platforms-list" class="shelf-list"></div>
 
-        <div class="shelf-section-label">الأدوات والنظام</div>
+        <div class="shelf-section-label" style="margin-top:0.85rem;">النظام</div>
         <div class="shelf-list">
           <button type="button" id="shelf-insights-btn" class="shelf-item" data-shelf-open="insights">
-            <span class="shelf-item-icon" style="--item-accent:#9E7432;">📊</span>
-            <span class="shelf-item-body"><span class="shelf-item-title">مرصد الرؤى الشاملة</span></span>
+            <span class="shelf-dot" style="--item-accent:#9A6F2B;"></span>
+            <span class="shelf-item-body"><span class="shelf-item-title">المرصد</span></span>
           </button>
           <button type="button" id="shelf-search-btn" class="shelf-item">
-            <span class="shelf-item-icon">🔍</span>
+            <span class="shelf-dot" style="--item-accent:var(--text-muted);"></span>
             <span class="shelf-item-body"><span class="shelf-item-title">بحث شامل</span></span>
           </button>
           <button type="button" id="shelf-plugins-btn" class="shelf-item" data-shelf-open="plugins">
-            <span class="shelf-item-icon">🧩</span>
-            <span class="shelf-item-body"><span class="shelf-item-title">إدارة المنصات (.js)</span></span>
+            <span class="shelf-dot" style="--item-accent:var(--text-muted);"></span>
+            <span class="shelf-item-body"><span class="shelf-item-title">إدارة المنصات</span></span>
           </button>
           <button type="button" id="shelf-full-backup-btn" class="shelf-item">
-            <span class="shelf-item-icon" style="--item-accent:#1E5647;">💾</span>
+            <span class="shelf-dot" style="--item-accent:#1E5647;"></span>
             <span class="shelf-item-body"><span class="shelf-item-title">نسخة احتياطية شاملة</span></span>
           </button>
           <button type="button" id="shelf-full-pdf-btn" class="shelf-item">
-            <span class="shelf-item-icon" style="--item-accent:#9E7432;">📄</span>
+            <span class="shelf-dot" style="--item-accent:#9A6F2B;"></span>
             <span class="shelf-item-body"><span class="shelf-item-title">تصدير PDF شامل</span></span>
           </button>
           <button type="button" id="shelf-settings-btn" class="shelf-item" data-shelf-open="settings">
-            <span class="shelf-item-icon">⚙️</span>
+            <span class="shelf-dot" style="--item-accent:var(--text-muted);"></span>
             <span class="shelf-item-body"><span class="shelf-item-title">الإعدادات والمزامنة</span></span>
           </button>
         </div>
 
-        <div id="shelf-sync-pill" class="shelf-sync-badge hidden"></div>
+        <div id="shelf-sync-pill" class="shelf-sync-pill hidden"></div>
       </div>
     </div>
   </aside>
@@ -511,27 +495,27 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
   <div id="print-report-root"></div>
 
-  <!-- النواة المشتركة -->
-  <script defer src="./assets/js/config.js"></script>
-  <script defer src="./assets/js/crypto.js"></script>
-  <script defer src="./assets/js/storage.js"></script>
-  <script defer src="./assets/js/auth.js"></script>
-  <script defer src="./assets/js/spiritualData.js"></script>
-  <script defer src="./assets/js/hashtags.js"></script>
-  <script defer src="./assets/js/sessionTimer.js"></script>
-  <script defer src="./assets/js/analytics.js"></script>
-  <script defer src="./assets/js/githubSync.js"></script>
-  <script defer src="./assets/js/pdfExport.js"></script>
-  <script defer src="./assets/js/ui.js"></script>
-  <script defer src="./assets/js/platformKernel.js"></script>
+  <!-- النواة المشتركة (?v=14 لمنع أي تداخل كاش) -->
+  <script defer src="./assets/js/config.js?v=14"></script>
+  <script defer src="./assets/js/crypto.js?v=14"></script>
+  <script defer src="./assets/js/storage.js?v=14"></script>
+  <script defer src="./assets/js/auth.js?v=14"></script>
+  <script defer src="./assets/js/spiritualData.js?v=14"></script>
+  <script defer src="./assets/js/hashtags.js?v=14"></script>
+  <script defer src="./assets/js/sessionTimer.js?v=14"></script>
+  <script defer src="./assets/js/analytics.js?v=14"></script>
+  <script defer src="./assets/js/githubSync.js?v=14"></script>
+  <script defer src="./assets/js/pdfExport.js?v=14"></script>
+  <script defer src="./assets/js/ui.js?v=14"></script>
+  <script defer src="./assets/js/platformKernel.js?v=14"></script>
 
-  <!-- المنصات الأربع المستقلة (كل منصة ملف واحد مستقل 100%) -->
-  <script defer src="./platforms/goals2027.platform.js"></script>
-  <script defer src="./platforms/dhunub.platform.js"></script>
-  <script defer src="./platforms/shukr.platform.js"></script>
-  <script defer src="./platforms/basira.platform.js"></script>
+  <!-- المنصات الأربع المستقلة -->
+  <script defer src="./platforms/goals2027.platform.js?v=14"></script>
+  <script defer src="./platforms/dhunub.platform.js?v=14"></script>
+  <script defer src="./platforms/shukr.platform.js?v=14"></script>
+  <script defer src="./platforms/basira.platform.js?v=14"></script>
 
   <!-- نقطة التشغيل -->
-  <script defer src="./assets/js/app.js"></script>
+  <script defer src="./assets/js/app.js?v=14"></script>
 </body>
 </html>

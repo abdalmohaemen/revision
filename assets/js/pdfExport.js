@@ -43,22 +43,22 @@
     return `
       <div class="pdf-exec-ribbon">
         <div class="pdf-exec-card p-dhunub">
-          <div class="pdf-exec-head">🌿 منصة الذنوب</div>
+          <div class="pdf-exec-head">الذنوب</div>
           <div class="pdf-exec-stat">${inv.dhunubEntries} وقفة</div>
           <div class="pdf-exec-sub">${dhStats.steadfastDays} يوم ثبات • ${inv.dhunubCovenants} عهد • مراجعة ${dhStats.reviewRate}%</div>
         </div>
         <div class="pdf-exec-card p-goals2027">
-          <div class="pdf-exec-head">🎯 أهداف 2027</div>
+          <div class="pdf-exec-head">أهداف 2027</div>
           <div class="pdf-exec-stat">${inv.goals2027Goals} هدف</div>
           <div class="pdf-exec-sub">${inv.goals2027Logs} يومية • ${inv.goals2027TodayTasks} مهمة يومية</div>
         </div>
         <div class="pdf-exec-card p-shukr">
-          <div class="pdf-exec-head">✨ منصة الشكر</div>
+          <div class="pdf-exec-head">الشكر</div>
           <div class="pdf-exec-stat">${inv.shukrGratitudes + inv.shukrStories} قيد</div>
           <div class="pdf-exec-sub">${inv.shukrGratitudes} نعمة • ${inv.shukrStories} موقف لطف</div>
         </div>
         <div class="pdf-exec-card p-basira">
-          <div class="pdf-exec-head">🧭 منصة البصيرة</div>
+          <div class="pdf-exec-head">البصيرة</div>
           <div class="pdf-exec-stat">${inv.basiraExperiences} تجربة</div>
           <div class="pdf-exec-sub">${inv.basiraCapsules} كبسولة زمنية • ${inv.synapseLinks} رابط تكامل</div>
         </div>
@@ -144,7 +144,7 @@
     return `
       <div class="pdf-platform-block" style="border-top-color:#1E5647;">
         <div class="pdf-platform-header" style="background:#EEF5F2 !important;color:#143A30 !important;border-inline-start:5px solid #1E5647;">
-          <h2>🌿 منصة الذنوب — محاسبة النفس والتوبة والمتابعة</h2>
+          <h2>الذنوب — محاسبة النفس والتوبة والمتابعة</h2>
           <span>${filtered.length} وقفة • ${covenants.length} عهد • ${sessions.length} جلسة محاسبة</span>
         </div>
 

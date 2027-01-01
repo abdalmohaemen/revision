@@ -290,7 +290,20 @@
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloaded) return;
+        try {
+          if (sessionStorage.getItem('al_murajaa_sw_reloaded_v14') === '1') return;
+          sessionStorage.setItem('al_murajaa_sw_reloaded_v14', '1');
+        } catch (_) {}
+        reloaded = true;
+        global.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js?v=14').then((reg) => {
+        try { reg.update(); } catch (_) {}
+      }).catch(() => {});
     }
   }
 

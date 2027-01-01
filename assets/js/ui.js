@@ -241,7 +241,10 @@
 
     const themeBtn = document.getElementById('theme-toggle-btn');
     if (themeBtn) {
-      themeBtn.textContent = theme === 'light' ? '🌙' : theme === 'dark' ? '⬛' : '☀️';
+      const svgMoon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+      const svgAmoled = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"></circle></svg>';
+      const svgSun = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>';
+      themeBtn.innerHTML = theme === 'light' ? svgMoon : theme === 'dark' ? svgAmoled : svgSun;
       themeBtn.title = theme === 'light' ? 'تبديل للوضع الداكن' : theme === 'dark' ? 'تبديل للأسود AMOLED' : 'تبديل للوضع النهاري';
     }
 
@@ -273,10 +276,10 @@
     if (invBox && Manasat.Storage.getBackupInventorySummary) {
       const inv = Manasat.Storage.getBackupInventorySummary();
       invBox.innerHTML = `
-        <div class="backup-inv-item"><span>🎯 أهداف 2027</span><strong>${inv.goals2027Goals} هدف • ${inv.goals2027Logs} يومية • ${inv.goals2027TodayTasks} مهمة</strong></div>
-        <div class="backup-inv-item"><span>🌿 منصة الذنوب</span><strong>${inv.dhunubEntries} وقفة • ${inv.dhunubCovenants} عهد • ${inv.dhunubSessions} جلسة</strong></div>
-        <div class="backup-inv-item"><span>✨ منصة الشكر</span><strong>${inv.shukrGratitudes} نعمة • ${inv.shukrStories} موقف لطف</strong></div>
-        <div class="backup-inv-item"><span>🧭 منصة البصيرة</span><strong>${inv.basiraExperiences} تجربة • ${inv.basiraCapsules} كبسولة • ${inv.synapseLinks} رابط</strong></div>
+        <div class="backup-inv-item"><span>أهداف 2027</span><strong>${inv.goals2027Goals} هدف • ${inv.goals2027Logs} يومية • ${inv.goals2027TodayTasks} مهمة</strong></div>
+        <div class="backup-inv-item"><span>الذنوب</span><strong>${inv.dhunubEntries} وقفة • ${inv.dhunubCovenants} عهد • ${inv.dhunubSessions} جلسة</strong></div>
+        <div class="backup-inv-item"><span>الشكر</span><strong>${inv.shukrGratitudes} نعمة • ${inv.shukrStories} موقف لطف</strong></div>
+        <div class="backup-inv-item"><span>البصيرة</span><strong>${inv.basiraExperiences} تجربة • ${inv.basiraCapsules} كبسولة • ${inv.synapseLinks} رابط</strong></div>
       `;
     }
 

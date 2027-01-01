@@ -268,9 +268,9 @@
     if (confirmInput) confirmInput.value = '';
 
     if (mode === 'setup') {
-      if (titleEl) titleEl.textContent = 'تأمين مساحتك الخاصة';
+      if (titleEl) titleEl.textContent = 'المراجعة — تأمين المساحة';
       if (subtitleEl) {
-        subtitleEl.textContent = 'أنشئ كلمة سر خاصة بك لحماية سجل محاسبتك محلياً على هذا الجهاز.';
+        subtitleEl.textContent = 'أنشئ كلمة مرور لحماية بياناتك محلياً على هذا الجهاز.';
       }
       if (confirmWrap) confirmWrap.classList.remove('hidden');
       if (submitBtn) submitBtn.textContent = 'حفظ كلمة السر والدخول';
@@ -278,9 +278,9 @@
       document.getElementById('lock-forgot-btn')?.classList.add('hidden');
     } else {
       if (titleEl) titleEl.textContent = 'المراجعة';
-      if (subtitleEl) subtitleEl.textContent = 'أدخل كلمة السر أو استخدم بصمة الهاتف لفتح سجل المحاسبة.';
+      if (subtitleEl) subtitleEl.textContent = 'أدخل كلمة المرور أو استخدم البصمة للمتابعة.';
       if (confirmWrap) confirmWrap.classList.add('hidden');
-      if (submitBtn) submitBtn.textContent = 'فتح المنصة';
+      if (submitBtn) submitBtn.textContent = 'دخول';
       if (bypassBtn) bypassBtn.classList.add('hidden');
       document.getElementById('lock-forgot-btn')?.classList.remove('hidden');
     }
@@ -322,7 +322,7 @@
     inactivityTimer = setTimeout(() => {
       lockNow();
       if (Manasat.UI) {
-        Manasat.UI.toast('تم قفل المنصة تلقائياً حفاظاً على خصوصيتك.', 'info');
+        Manasat.UI.toast('تم قفل المراجعة تلقائياً.', 'info');
       }
     }, mins * 60 * 1000);
   }

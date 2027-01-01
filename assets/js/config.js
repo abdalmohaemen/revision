@@ -1,5 +1,5 @@
 /**
- * config.js — الإعدادات العامة وثوابت تطبيق «منصة الذنوب» والنواة الموحّدة
+ * config.js — الإعدادات العامة وثوابت تطبيق «المراجعة» والنواة الموحّدة
  */
 (function (global) {
   'use strict';
@@ -9,7 +9,7 @@
   Manasat.Config = Object.freeze({
     APP_NAME: 'المراجعة',
     APP_SUBTITLE: 'بيئة شخصية هادئة للمراجعة والأهداف والنمو',
-    APP_VERSION: '6.0.0',
+    APP_VERSION: '6.1.0',
 
     DEFAULT_PASSWORD_HASH: '',
 
