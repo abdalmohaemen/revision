@@ -1,5 +1,5 @@
 /**
- * basira.platform.js — «منصة البصيرة وحفظ التجارب» (معمل تقطير الحكمة) — v1.2.0
+ * basira.platform.js — «منصة البصيرة وحفظ التجارب» (معمل تقطير الحكمة) — v1.3.0
  * منصة مستقلة بملف واحد لبيئة ManasatCore (استيراد مباشر من الرف الجانبي دون تعديل النواة)
  *
  * المرتكزات:
@@ -1242,28 +1242,11 @@
             }
           </div>
 
-          <!-- 4 مؤشرات -->
-          <div class="grid grid-4">
-            <div class="card stat-card stat-accent-emerald">
-              <span class="stat-label">التجارب المقطّرة</span>
-              <span class="stat-value">${_data.experiences.length}</span>
-              <span class="stat-meta">في ديوان البصيرة</span>
-            </div>
-            <div class="card stat-card stat-accent-gold">
-              <span class="stat-label">قواعد راسخة 💎</span>
-              <span class="stat-value">${lawsCount}</span>
-              <span class="stat-meta">من أصل ${rulesCount} بصيرة</span>
-            </div>
-            <div class="card stat-card stat-accent-success">
-              <span class="stat-label">إثباتات الواقع</span>
-              <span class="stat-value">${totalVerifications}</span>
-              <span class="stat-meta">مرّة أثبتتها التجربة</span>
-            </div>
-            <div class="card stat-card stat-accent-info">
-              <span class="stat-label">الكبسولات الزمنية</span>
-              <span class="stat-value">${_data.capsules.length}</span>
-              <span class="stat-meta">${readyCaps.length > 0 ? `${readyCaps.length} جاهزة للفتح` : 'رسائل للمستقبل'}</span>
-            </div>
+          <div class="kpi-strip">
+            <div class="kpi-cell"><span class="kpi-cell-val accent">${_data.experiences.length}</span><span class="kpi-cell-lbl">التجارب</span></div>
+            <div class="kpi-cell"><span class="kpi-cell-val gold">${lawsCount}</span><span class="kpi-cell-lbl">قواعد راسخة</span></div>
+            <div class="kpi-cell"><span class="kpi-cell-val success">${totalVerifications}</span><span class="kpi-cell-lbl">إثبات الواقع</span></div>
+            <div class="kpi-cell"><span class="kpi-cell-val">${_data.capsules.length}</span><span class="kpi-cell-lbl">الكبسولات</span></div>
           </div>
 
           <!-- تقطير خاطف لقاعدة أو بصيرة في 5 ثوانٍ -->
@@ -1847,7 +1830,7 @@
     name: 'منصة البصيرة',
     subtitle: 'حفظ التجارب ومعمل تقطير الحكمة',
     icon: '🧭',
-    version: '1.2.0',
+    version: '1.3.0',
     accent: '#3A5284',
     accentHover: '#2C416C',
     accentDark: '#7C9CE0',
@@ -1869,9 +1852,9 @@
         [data-platform="basira"] .bs-tabs-bar { display: none; }
       }
       [data-platform="basira"] .bs-maxim-hero {
-        background: linear-gradient(135deg, var(--bg-surface) 0%, var(--accent-primary-soft) 100%);
+        background: var(--bg-surface);
         border: 1px solid var(--accent-primary-border);
-        border-inline-start: 4px solid var(--accent-primary);
+        border-inline-start: 2px solid var(--accent-primary);
       }
       [data-platform="basira"] .bs-indigo-tag {
         display: inline-flex;
@@ -1887,7 +1870,7 @@
       }
       [data-platform="basira"] .bs-recall-banner,
       [data-platform="basira"] .bs-ready-cap-banner {
-        background: linear-gradient(135deg, var(--accent-primary-soft), var(--bg-surface));
+        background: var(--bg-surface);
         border: 1px solid var(--accent-primary-border);
         border-radius: var(--radius-lg);
         padding: 1rem 1.1rem;
@@ -1906,7 +1889,7 @@
       [data-platform="basira"] .bs-recalled-card {
         background: var(--bg-surface);
         border: 1px solid var(--accent-primary-border);
-        border-inline-start: 4px solid var(--accent-primary);
+        border-inline-start: 2px solid var(--accent-primary);
         border-radius: var(--radius-md);
         padding: 0.85rem 1rem;
       }

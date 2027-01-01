@@ -1,5 +1,5 @@
 /**
- * shukr.platform.js — «منصة الشكر» (v1.5.0)
+ * shukr.platform.js — «منصة الشكر» (v1.6.0)
  * - تحديثات DOM جراحية (بدون وميض أو فقدان نص في عدّاد الحمد ومحرر المواقف والبحث)
  * - شريط تنقل سفلي وزر عائم للموبايل عبر ManasatCore SDK
  * - دعم البحث الشامل، حضور اليوم الصامت، ملخص الشهر الهجري، وتصدير PDF الموحّد
@@ -788,27 +788,11 @@
             }
           </div>
 
-          <div class="grid grid-4">
-            <div class="card stat-card stat-accent-gold">
-              <span class="stat-label">نعم اليوم</span>
-              <span class="stat-value">${todayCount}</span>
-              <span class="stat-meta">تقييد اليوم</span>
-            </div>
-            <div class="card stat-card stat-accent-emerald">
-              <span class="stat-label">شكراً لله على...</span>
-              <span class="stat-value">${_data.gratitudes.length}</span>
-              <span class="stat-meta">نبضة امتنان</span>
-            </div>
-            <div class="card stat-card stat-accent-success">
-              <span class="stat-label">مواقف اللطف</span>
-              <span class="stat-value">${_data.stories.length}</span>
-              <span class="stat-meta">${starredStoriesCount} في الخزانة</span>
-            </div>
-            <div class="card stat-card stat-accent-info">
-              <span class="stat-label">عدّاد الحمد</span>
-              <span id="sh-kpi-hamd-val" class="stat-value">${_data.hamd.count}</span>
-              <span class="stat-meta">الحمد لله</span>
-            </div>
+          <div class="kpi-strip">
+            <div class="kpi-cell"><span class="kpi-cell-val gold">${todayCount}</span><span class="kpi-cell-lbl">اليوم</span></div>
+            <div class="kpi-cell"><span class="kpi-cell-val accent">${_data.gratitudes.length}</span><span class="kpi-cell-lbl">شكراً لله</span></div>
+            <div class="kpi-cell"><span class="kpi-cell-val success">${_data.stories.length}</span><span class="kpi-cell-lbl">مواقف اللطف</span></div>
+            <div class="kpi-cell"><span id="sh-kpi-hamd-val" class="kpi-cell-val">${_data.hamd.count}</span><span class="kpi-cell-lbl">الحمد</span></div>
           </div>
 
           <form id="sh-quick-grat-form" class="card stack" style="gap:0.85rem;">
@@ -1283,7 +1267,7 @@
     name: 'منصة الشكر',
     subtitle: 'تقييد النعم وديوان الألطاف الإلهية',
     icon: '✨',
-    version: '1.5.0',
+    version: '1.6.0',
     accent: '#9E7027',
     accentHover: '#845B1C',
     accentDark: '#D4AE6A',
@@ -1305,7 +1289,7 @@
         [data-platform="shukr"] .sh-tabs-bar { display: none; }
       }
       [data-platform="shukr"] .sh-lutf-banner {
-        background: linear-gradient(135deg, var(--accent-gold-soft), var(--bg-surface));
+        background: var(--bg-surface);
         border: 1px solid var(--accent-gold-border);
         border-radius: var(--radius-lg);
         padding: 1rem 1.1rem;
@@ -1323,7 +1307,7 @@
       [data-platform="shukr"] .sh-grat-card {
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-inline-start: 3px solid var(--accent-gold);
+        border-inline-start: 2px solid var(--accent-gold);
         border-radius: var(--radius-md);
         padding: 0.8rem 0.95rem;
         box-shadow: var(--shadow-xs);

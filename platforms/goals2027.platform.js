@@ -1,5 +1,5 @@
 /**
- * goals2027.platform.js — «منصة أهداف 2027» (v1.3.0)
+ * goals2027.platform.js — «منصة أهداف 2027» (v1.4.0)
  * - واجهة فائقة النظافة: الأهداف في أعلى الشاشة مباشرةً + السؤال اليومي التفاعلي + «☑️ مهمات اليوم»
  * - إدخال يدوي سريع للوقت (بلا أي مؤقتات/جلسات تركيز مشتّتة)
  * - أهداف فرعية احترافية داخل كل هدف رئيسي بمدى زمني حتى 60 ساعة مع محرر كامل وشريط تقدم لكل هدف فرعي
@@ -2295,27 +2295,11 @@
           </div>
         </div>
 
-        <div class="grid grid-4">
-          <div class="card stat-card stat-accent-emerald">
-            <span class="stat-label">الوقت المُثمر</span>
-            <span class="stat-value" style="font-size:calc(1.38rem * var(--font-scale));">${formatMinutes(totalWorkMin)}</span>
-            <span class="stat-meta">عمل فعلي على أهدافك</span>
-          </div>
-          <div class="card stat-card">
-            <span class="stat-label">الوقت الضائع</span>
-            <span class="stat-value" style="font-size:calc(1.38rem * var(--font-scale));color:var(--status-danger);">${formatMinutes(totalWasteMin)}</span>
-            <span class="stat-meta">تشتّت وتسويف</span>
-          </div>
-          <div class="card stat-card stat-accent-success">
-            <span class="stat-label">نسبة التركيز الصافي</span>
-            <span class="stat-value">${focusRatio}%</span>
-            <span class="stat-meta">مُثمر من إجمالي المرصود</span>
-          </div>
-          <div class="card stat-card stat-accent-gold">
-            <span class="stat-label">أيام الانتصار 🏆</span>
-            <span class="stat-value">${wonDays}</span>
-            <span class="stat-meta">حققت هدف التركيز اليومي</span>
-          </div>
+        <div class="kpi-strip">
+          <div class="kpi-cell"><span class="kpi-cell-val accent">${formatMinutes(totalWorkMin)}</span><span class="kpi-cell-lbl">وقت مُثمر</span></div>
+          <div class="kpi-cell"><span class="kpi-cell-val danger">${formatMinutes(totalWasteMin)}</span><span class="kpi-cell-lbl">وقت ضائع</span></div>
+          <div class="kpi-cell"><span class="kpi-cell-val success">${focusRatio}%</span><span class="kpi-cell-lbl">التركيز</span></div>
+          <div class="kpi-cell"><span class="kpi-cell-val gold">${wonDays}</span><span class="kpi-cell-lbl">أيام الانتصار</span></div>
         </div>
 
         <div class="insight-box">💡 ${esc(leakInsight)}</div>
@@ -3634,7 +3618,7 @@
     name: 'أهداف 2027',
     subtitle: 'الأهداف، الخطط التفصيلية، ومهمات ويوميات التركيز',
     icon: '🎯',
-    version: '1.3.0',
+    version: '1.4.0',
     accent: '#0F6B7A',
     accentHover: '#0B5562',
     accentDark: '#4DC4D6',
@@ -3658,7 +3642,7 @@
       [data-platform="goals2027"] .g27-top-strip {
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-inline-start: 4px solid var(--accent-primary);
+        border-inline-start: 2px solid var(--accent-primary);
         border-radius: var(--radius-lg);
         padding: 0.78rem 0.95rem;
         box-shadow: var(--shadow-xs);
@@ -3692,7 +3676,7 @@
       [data-platform="goals2027"] .g27-today-tasks-card { padding: 0.95rem 1.05rem; }
       [data-platform="goals2027"] .g27-tt-edit-row { display: flex; align-items: center; gap: 0.35rem; }
       [data-platform="goals2027"] .g27-checkin-card {
-        background: linear-gradient(145deg, var(--bg-surface) 0%, var(--accent-primary-soft) 100%);
+        background: var(--bg-surface);
         border: 1px solid var(--accent-primary-border);
         border-radius: var(--radius-lg);
         padding: 0.95rem 1.05rem;
@@ -3723,9 +3707,9 @@
         border: 1px solid var(--border-subtle);
         text-align: right;
       }
-      [data-platform="goals2027"] .g27-ci-choice.primary { border-inline-start: 4px solid var(--accent-primary); }
-      [data-platform="goals2027"] .g27-ci-choice.warn { border-inline-start: 4px solid var(--status-danger); }
-      [data-platform="goals2027"] .g27-ci-choice.neutral { border-inline-start: 4px solid var(--status-info); }
+      [data-platform="goals2027"] .g27-ci-choice.primary { border-inline-start: 2px solid var(--accent-primary); }
+      [data-platform="goals2027"] .g27-ci-choice.warn { border-inline-start: 2px solid var(--status-danger); }
+      [data-platform="goals2027"] .g27-ci-choice.neutral { border-inline-start: 2px solid var(--status-info); }
       [data-platform="goals2027"] .g27-ci-ico { font-size: 1.25rem; flex-shrink: 0; }
       [data-platform="goals2027"] .g27-ci-choice strong { display: block; font-size: var(--text-sm); color: var(--text-primary); }
       [data-platform="goals2027"] .g27-ci-choice small { display: block; font-size: 0.7rem; color: var(--text-muted); }
@@ -3816,9 +3800,9 @@
       [data-platform="goals2027"] .g27-split-work { background: var(--accent-primary); height: 100%; transition: width var(--dur-slow) var(--ease-calm); }
       [data-platform="goals2027"] .g27-split-waste { background: var(--status-danger); height: 100%; transition: width var(--dur-slow) var(--ease-calm); }
       [data-platform="goals2027"] .g27-log-item { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.8rem 0.95rem; box-shadow: var(--shadow-xs); }
-      [data-platform="goals2027"] .g27-log-item.kind-work { border-inline-start: 4px solid var(--accent-primary); }
-      [data-platform="goals2027"] .g27-log-item.kind-waste { border-inline-start: 4px solid var(--status-danger); }
-      [data-platform="goals2027"] .g27-log-item.kind-note { border-inline-start: 4px solid var(--status-info); }
+      [data-platform="goals2027"] .g27-log-item.kind-work { border-inline-start: 2px solid var(--accent-primary); }
+      [data-platform="goals2027"] .g27-log-item.kind-waste { border-inline-start: 2px solid var(--status-danger); }
+      [data-platform="goals2027"] .g27-log-item.kind-note { border-inline-start: 2px solid var(--status-info); }
       [data-platform="goals2027"] .g27-rate-btn { font-size: 1.25rem; color: var(--border-strong); line-height: 1; padding: 0.1rem; }
       [data-platform="goals2027"] .g27-rate-btn.active { color: var(--accent-gold); }
       [data-platform="goals2027"] .g27-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
