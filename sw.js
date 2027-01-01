@@ -3,7 +3,7 @@
  * - استراتيجية Network-First لصفحة التنقل (index.html) لظهور تحديثات GitHub Pages فوراً من أول فتح
  * - استراتيجية Stale-While-Revalidate للأصول الثابتة والخطوط للسرعة والعمل الأوفلاين 100%
  */
-const CACHE_NAME = 'manasat-shell-v12';
+const CACHE_NAME = 'al-murajaa-shell-v13';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ const CORE_ASSETS = [
   './assets/js/ui.js',
   './assets/js/platformKernel.js',
   './assets/js/app.js',
+  './platforms/dhunub.platform.js',
   './platforms/shukr.platform.js',
   './platforms/basira.platform.js',
   './platforms/goals2027.platform.js',
