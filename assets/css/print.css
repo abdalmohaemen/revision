@@ -1,5 +1,5 @@
 /* ==========================================================================
-   print.css — Executive Colorful Multi-Platform PDF Print Stylesheet (v12)
+   print.css — Pro Executive & Minimal Clean Multi-Platform PDF Stylesheet (v12.7)
    ========================================================================== */
 
 @page {
@@ -13,7 +13,7 @@
     background: #FFFFFF !important;
     background-image: none !important;
     color: #1A2421 !important;
-    font-size: 12.5px !important;
+    font-size: 12px !important;
     line-height: 1.62 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -25,6 +25,8 @@
   #modal-root,
   #side-shelf-backdrop,
   #global-search-modal,
+  #backup-center-modal,
+  #pdf-studio-modal,
   #plugin-bottom-nav,
   #plugin-fab-btn,
   #tag-explorer-modal,
@@ -42,9 +44,9 @@
   .pdf-banner {
     background: linear-gradient(135deg, #163F35 0%, #1E5647 52%, #0F6B7A 100%) !important;
     color: #FAF8F3 !important;
-    padding: 20px 24px;
+    padding: 18px 22px;
     border-radius: 14px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -53,12 +55,12 @@
     break-inside: avoid;
   }
 
-  .pdf-banner h1 { margin: 0 0 4px; font-size: 21px; font-weight: 800; color: #FAF8F3 !important; }
-  .pdf-banner p { margin: 0; font-size: 11.5px; color: #E2EFEA !important; }
+  .pdf-banner h1 { margin: 0 0 4px; font-size: 20px; font-weight: 800; color: #FAF8F3 !important; }
+  .pdf-banner p { margin: 0; font-size: 11px; color: #E2EFEA !important; }
 
   .pdf-meta-box {
     text-align: left;
-    font-size: 11px;
+    font-size: 10.5px;
     background: rgba(255, 255, 255, 0.14) !important;
     padding: 7px 12px;
     border-radius: 10px;
@@ -70,7 +72,7 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 9px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     break-inside: avoid;
   }
 
@@ -87,15 +89,39 @@
   .pdf-exec-card.p-shukr { border-top-color: #9E7027; background: #FBF7EE !important; }
   .pdf-exec-card.p-basira { border-top-color: #3A5284; background: #F2F5FB !important; }
 
-  .pdf-exec-head { font-size: 11px; font-weight: 700; color: #1D2724; margin-bottom: 3px; }
-  .pdf-exec-stat { font-size: 15.5px; font-weight: 800; color: #1A2421; }
-  .pdf-exec-sub { font-size: 9.8px; color: #5C6B66; margin-top: 2px; }
+  .pdf-exec-head { font-size: 10.8px; font-weight: 700; color: #1D2724; margin-bottom: 3px; }
+  .pdf-exec-stat { font-size: 15px; font-weight: 800; color: #1A2421; }
+  .pdf-exec-sub { font-size: 9.5px; color: #5C6B66; margin-top: 2px; }
+
+  /* Embedded Balance Radar Block in Pro PDF */
+  .pdf-radar-box {
+    display: grid;
+    grid-template-columns: 185px 1fr;
+    gap: 14px;
+    align-items: center;
+    background: #FAF9F6 !important;
+    border: 1px solid #E3DDD0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    break-inside: avoid;
+  }
+  .pdf-radar-svg { width: 175px; height: 175px; display: block; margin: 0 auto; }
+  .pdf-radar-axes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pdf-radar-ax {
+    background: #FFFFFF !important;
+    border: 1px solid #E8E3D8;
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  .pdf-radar-ax-head { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; margin-bottom: 4px; }
+  .pdf-radar-ax-sub { font-size: 9.4px; color: #5C6B66; margin-top: 3px; }
 
   .pdf-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 9px;
-    margin-bottom: 14px;
+    margin-bottom: 13px;
     break-inside: avoid;
   }
 
@@ -104,7 +130,7 @@
     border: 1px solid #E2DDD0;
     border-top: 3px solid #1E5647;
     border-radius: 10px;
-    padding: 9px 11px;
+    padding: 8px 10px;
   }
 
   .pdf-kpi.gold { border-top-color: #9E7432; background: #FBF8F0 !important; }
@@ -113,14 +139,14 @@
   .pdf-kpi.indigo { border-top-color: #3A5284; background: #F3F6FC !important; }
   .pdf-kpi.danger { border-top-color: #B44337; background: #FDF4F3 !important; }
 
-  .pdf-kpi-label { font-size: 10px; color: #5C6B66; margin-bottom: 3px; }
-  .pdf-kpi-val { font-size: 18px; font-weight: 800; color: #1D2724; }
+  .pdf-kpi-label { font-size: 9.8px; color: #5C6B66; margin-bottom: 3px; }
+  .pdf-kpi-val { font-size: 17px; font-weight: 800; color: #1D2724; }
 
-  .pdf-section { margin-bottom: 16px; }
+  .pdf-section { margin-bottom: 14px; }
 
   .pdf-platform-block {
-    margin-top: 18px;
-    padding-top: 14px;
+    margin-top: 16px;
+    padding-top: 13px;
     border-top: 3px solid #1E5647;
   }
 
@@ -128,30 +154,30 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 14px;
+    padding: 8px 13px;
     border-radius: 10px;
-    margin-bottom: 12px;
+    margin-bottom: 11px;
     break-inside: avoid;
     break-after: avoid;
   }
 
-  .pdf-platform-header h2 { margin: 0; font-size: 15px; font-weight: 800; }
-  .pdf-platform-header span { font-size: 10.5px; opacity: 0.92; }
+  .pdf-platform-header h2 { margin: 0; font-size: 14.5px; font-weight: 800; }
+  .pdf-platform-header span { font-size: 10.2px; opacity: 0.92; }
 
   .pdf-section-title {
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     color: #1E5647;
     border-bottom: 2px solid #E6E1D6;
     padding-bottom: 4px;
-    margin: 0 0 9px;
+    margin: 0 0 8px;
     break-after: avoid;
   }
 
   .pdf-two-col {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    gap: 11px;
     break-inside: avoid;
   }
 
@@ -159,27 +185,27 @@
     background: #FAF9F6 !important;
     border: 1px solid #E4DFD3;
     border-radius: 10px;
-    padding: 10px 12px;
+    padding: 9px 11px;
     margin-bottom: 9px;
     break-inside: avoid;
   }
 
   .pdf-bar-item { margin-bottom: 7px; }
-  .pdf-bar-head { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; }
-  .pdf-bar-bg { height: 7px; background: #ECE8DF !important; border-radius: 99px; overflow: hidden; }
+  .pdf-bar-head { display: flex; justify-content: space-between; font-size: 10.8px; margin-bottom: 3px; }
+  .pdf-bar-bg { height: 6px; background: #ECE8DF !important; border-radius: 99px; overflow: hidden; }
   .pdf-bar-val { height: 100%; background: #1E5647 !important; border-radius: 99px; }
   .pdf-bar-val.gold { background: #9E7432 !important; }
   .pdf-bar-val.teal { background: #0F6B7A !important; }
   .pdf-bar-val.danger { background: #B44337 !important; }
 
-  .pdf-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 10px; }
+  .pdf-table { width: 100%; border-collapse: collapse; font-size: 10.8px; margin-bottom: 10px; }
   .pdf-table thead { display: table-header-group; }
-  .pdf-table th { background: #1E5647 !important; color: #FAF8F3 !important; padding: 7px 8px; text-align: right; font-weight: 700; }
-  .pdf-table td { padding: 7px 8px; border-bottom: 1px solid #E6E1D6; vertical-align: top; overflow-wrap: anywhere; }
+  .pdf-table th { background: #1E5647 !important; color: #FAF8F3 !important; padding: 6.5px 8px; text-align: right; font-weight: 700; }
+  .pdf-table td { padding: 6.5px 8px; border-bottom: 1px solid #E6E1D6; vertical-align: top; overflow-wrap: anywhere; }
   .pdf-table tr { break-inside: avoid; }
   .pdf-table tr:nth-child(even) td { background: #FAF8F3 !important; }
 
-  .pdf-pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 9.5px; font-weight: 700; }
+  .pdf-pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 9.3px; font-weight: 700; }
   .pdf-pill.repented { background: #E3F3EC !important; color: #1E634A !important; }
   .pdf-pill.in_progress { background: #FBF1DF !important; color: #96601A !important; }
   .pdf-pill.reviewing { background: #E3EFF6 !important; color: #265673 !important; }
@@ -191,15 +217,15 @@
     border-radius: 99px;
     background: #EEF3F1 !important;
     color: #1E5647 !important;
-    font-size: 9.5px;
+    font-size: 9.2px;
     font-weight: 600;
     margin-inline-end: 3px;
     margin-top: 2px;
   }
 
   .pdf-quote {
-    margin-top: 16px;
-    padding: 13px 16px;
+    margin-top: 15px;
+    padding: 12px 15px;
     background: #FAF6EC !important;
     border: 1px solid #E4D5B5;
     border-inline-start: 4px solid #9E7432;
@@ -207,16 +233,74 @@
     break-inside: avoid;
   }
 
-  .pdf-quote-text { font-family: 'Amiri', 'Traditional Arabic', serif; font-size: 15.5px; color: #1D2724; margin-bottom: 4px; }
+  .pdf-quote-text { font-family: 'Amiri', 'Traditional Arabic', serif; font-size: 15px; color: #1D2724; margin-bottom: 4px; }
 
   .pdf-footer {
-    margin-top: 14px;
+    margin-top: 13px;
     padding-top: 8px;
     border-top: 1px solid #E2DDD0;
     display: flex;
     justify-content: space-between;
-    font-size: 9.8px;
+    font-size: 9.6px;
     color: #7B8883;
     break-inside: avoid;
+  }
+
+  /* ========================================================================
+     MINIMAL CLEAN MODE (أبيض ورمادي هادئ وموفّر للحبر وأنيق للقراءة)
+     ======================================================================== */
+  #print-report-root.pdf-minimal .pdf-banner {
+    background: #FFFFFF !important;
+    color: #181C1B !important;
+    border: 1.5px solid #2A312F;
+    border-bottom: 3px solid #181C1B;
+    border-radius: 8px;
+  }
+  #print-report-root.pdf-minimal .pdf-banner h1,
+  #print-report-root.pdf-minimal .pdf-banner p { color: #181C1B !important; }
+  #print-report-root.pdf-minimal .pdf-meta-box {
+    background: #F5F5F5 !important;
+    color: #2A312F !important;
+    border: 1px solid #DCDCDC;
+  }
+  #print-report-root.pdf-minimal .pdf-exec-card,
+  #print-report-root.pdf-minimal .pdf-kpi,
+  #print-report-root.pdf-minimal .pdf-card-box,
+  #print-report-root.pdf-minimal .pdf-radar-box,
+  #print-report-root.pdf-minimal .pdf-quote {
+    background: #FFFFFF !important;
+    border: 1px solid #D4D4D4 !important;
+    border-top-color: #2A312F !important;
+    border-inline-start-color: #2A312F !important;
+  }
+  #print-report-root.pdf-minimal .pdf-platform-block {
+    border-top: 2px solid #2A312F !important;
+  }
+  #print-report-root.pdf-minimal .pdf-platform-header {
+    background: #F6F6F6 !important;
+    color: #181C1B !important;
+    border: 1px solid #D4D4D4 !important;
+    border-inline-start: 4px solid #181C1B !important;
+  }
+  #print-report-root.pdf-minimal .pdf-section-title {
+    color: #181C1B !important;
+    border-bottom: 1.5px solid #CFCFCF !important;
+  }
+  #print-report-root.pdf-minimal .pdf-table th {
+    background: #F0F0F0 !important;
+    color: #181C1B !important;
+    border-bottom: 1.5px solid #2A312F;
+  }
+  #print-report-root.pdf-minimal .pdf-table tr:nth-child(even) td {
+    background: #FAFAFA !important;
+  }
+  #print-report-root.pdf-minimal .pdf-pill,
+  #print-report-root.pdf-minimal .pdf-tag {
+    background: #F2F2F2 !important;
+    color: #222222 !important;
+    border: 1px solid #D6D6D6;
+  }
+  #print-report-root.pdf-minimal .pdf-bar-val {
+    background: #333333 !important;
   }
 }

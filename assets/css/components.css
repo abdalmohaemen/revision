@@ -2968,3 +2968,91 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================================
+   Executive Insights & PDF Export Studio (v12.7)
+   ============================================================================ */
+.ins-hero-bar {
+  padding: 1.05rem 1.15rem;
+}
+.ins-older-hint {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  background: var(--accent-gold-soft);
+  border: 1px solid var(--accent-gold-border);
+  padding: 0.24rem 0.65rem;
+  border-radius: var(--radius-pill);
+  transition: all var(--dur-fast) var(--ease-calm);
+}
+.ins-older-hint:hover {
+  background: var(--accent-gold);
+  color: #161817;
+}
+
+.pdfs-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pdfs-style-card,
+.pdfs-mode-card {
+  width: 100%;
+  text-align: right;
+  padding: 0.72rem 0.85rem;
+  border-radius: 13px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  transition: all var(--dur-fast) var(--ease-calm);
+}
+.pdfs-style-card strong,
+.pdfs-mode-card strong {
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+.pdfs-style-card small,
+.pdfs-mode-card small {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.pdfs-style-card.selected,
+.pdfs-mode-card.selected {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-soft);
+}
+.pdfs-style-card.selected strong,
+.pdfs-mode-card.selected strong {
+  color: var(--accent-primary);
+}
+.pdfs-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.pdfs-custom-drawer {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.pdfs-check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.pdfs-check-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-primary);
+}
