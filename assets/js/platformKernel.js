@@ -10,7 +10,7 @@
   'use strict';
 
   const Manasat = (global.Manasat = global.Manasat || {});
-  const RESERVED_IDS = new Set(['dhunub', 'insights', 'plugins', 'settings', 'day-xray']);
+  const RESERVED_IDS = new Set(['insights', 'plugins', 'settings', 'day-xray']);
 
   const builtinRegistry = new Map();
   const activeRegistry = new Map();
@@ -26,6 +26,8 @@
   let searchHasHistoryEntry = false;
   let tagExplorerOpen = false;
   let tagExplorerHasHistoryEntry = false;
+  let backupCenterOpen = false;
+  let backupCenterHasHistoryEntry = false;
   let activeTagExplorerTag = '';
   let cachedTagResults = [];
 
@@ -134,7 +136,7 @@
      ======================================================================== */
   function canHandleIntent(targetId, action) {
     const hiddenSet = new Set(Manasat.Storage.getHiddenPlatforms());
-    if (targetId !== 'dhunub' && hiddenSet.has(targetId)) return false;
+    if (hiddenSet.has(targetId)) return false;
     const plugin = activeRegistry.get(targetId);
     if (!plugin || typeof plugin.handleIntent !== 'function') return false;
     if (Array.isArray(plugin.supportedIntents)) {
@@ -145,7 +147,7 @@
 
   function queryPlatform(targetId, queryName, params = {}) {
     const hiddenSet = new Set(Manasat.Storage.getHiddenPlatforms());
-    if (targetId !== 'dhunub' && hiddenSet.has(targetId)) return null;
+    if (hiddenSet.has(targetId)) return null;
     const plugin = activeRegistry.get(targetId);
     if (!plugin || typeof plugin.handleQuery !== 'function') return null;
     try {
@@ -373,7 +375,7 @@
     if (!plugin.name || !String(plugin.name).trim()) {
       throw new Error('يجب أن تحتوي المنصة على اسم واضح (name).');
     }
-    if (id !== 'dhunub' && typeof plugin.mount !== 'function') {
+    if (typeof plugin.mount !== 'function') {
       throw new Error('المنصة الإضافية يجب أن تحتوي على دالة mount(container, core).');
     }
     return {
@@ -493,8 +495,14 @@
     return { plugin, isUpgrade };
   }
 
+  function getDefaultHomePlatformId(excludeId = null) {
+    const visible = getVisiblePlatforms().filter((p) => p.id !== excludeId);
+    if (visible.some((p) => p.id === 'dhunub')) return 'dhunub';
+    return visible.length > 0 ? visible[0].id : 'insights';
+  }
+
   async function removeImportedPlatform(platformId, wipeData = false) {
-    if (activeSurface === platformId) openSurface('dhunub');
+    if (activeSurface === platformId) openSurface(getDefaultHomePlatformId(platformId));
     await Manasat.Storage.removeInstalledPlugin(platformId);
     if (wipeData) await Manasat.Storage.deletePlatformData(platformId);
 
@@ -513,14 +521,14 @@
   }
 
   async function togglePlatformVisibility(platformId) {
-    if (platformId === 'dhunub') {
-      Manasat.UI.toast('منصة الذنوب هي المنصة الأساسية ولا يمكن إخفاؤها.', 'info');
-      return;
-    }
     const hidden = Manasat.Storage.getHiddenPlatforms();
     const isNowHidden = !hidden.includes(platformId);
+    if (isNowHidden && getVisiblePlatforms().length <= 1) {
+      Manasat.UI.toast('يجب إبقاء منصة واحدة على الأقل ظاهرة.', 'info');
+      return;
+    }
     await Manasat.Storage.setPlatformHidden(platformId, isNowHidden);
-    if (isNowHidden && activeSurface === platformId) openSurface('dhunub');
+    if (isNowHidden && activeSurface === platformId) openSurface(getDefaultHomePlatformId(platformId));
     renderSideShelf();
     renderQuickSwitcher();
     renderTodayPulse();
@@ -620,6 +628,12 @@
       if (markEl) markEl.textContent = '🧩';
       if (newEntryBtn) newEntryBtn.classList.add('hidden');
       if (sessionStrip) sessionStrip.classList.add('hidden');
+    } else if (activeSurface === 'settings') {
+      if (titleEl) titleEl.textContent = 'الإعدادات والمزامنة';
+      if (subEl) subEl.textContent = 'مراجعة — القفل، البصمة، المظهر، والنسخ الشامل';
+      if (markEl) markEl.textContent = '⚙️';
+      if (newEntryBtn) newEntryBtn.classList.add('hidden');
+      if (sessionStrip) sessionStrip.classList.add('hidden');
     } else if (activeSurface === 'dhunub') {
       if (titleEl) titleEl.textContent = 'منصة الذنوب';
       if (subEl) subEl.textContent = 'محاسبة النفس والتوبة والمتابعة العملية';
@@ -699,43 +713,32 @@
         <div class="card card-danger" style="margin-top:1rem;">
           <h3 style="color:var(--status-danger);margin-bottom:0.4rem;">تعذّر تشغيل منصة «${escapeHTML(plugin.name)}»</h3>
           <p class="text-sm text-secondary">${escapeHTML(err.message)}</p>
-          <button type="button" class="btn btn-secondary" id="plugin-crash-back-btn">العودة إلى منصة الذنوب</button>
+          <button type="button" class="btn btn-secondary" id="plugin-crash-back-btn">العودة إلى المرصد</button>
         </div>
       `;
-      document.getElementById('plugin-crash-back-btn')?.addEventListener('click', () => openSurface('dhunub'));
+      document.getElementById('plugin-crash-back-btn')?.addEventListener('click', () => openSurface('insights'));
     }
   }
 
-  function activateSurfaceDOM(surfaceId, opts = {}) {
-    const dhunubRoot = document.getElementById('dhunub-platform-root');
+  function activateSurfaceDOM(surfaceId) {
     const hostRoot = document.getElementById('platform-host-root');
     const insightsRoot = document.getElementById('view-shell-insights');
     const pluginsRoot = document.getElementById('view-shell-plugins');
+    const settingsRoot = document.getElementById('view-shell-settings');
     const xrayRoot = document.getElementById('view-shell-day-xray');
 
     activeSurface = surfaceId;
     setSubpageChrome(surfaceId === 'day-xray');
 
-    const isPluginSurface =
-      surfaceId !== 'dhunub' &&
-      surfaceId !== 'insights' &&
-      surfaceId !== 'plugins' &&
-      surfaceId !== 'day-xray';
+    const isPluginSurface = !RESERVED_IDS.has(surfaceId);
 
-    dhunubRoot?.classList.toggle('hidden', surfaceId !== 'dhunub');
     insightsRoot?.classList.toggle('hidden', surfaceId !== 'insights');
     pluginsRoot?.classList.toggle('hidden', surfaceId !== 'plugins');
+    settingsRoot?.classList.toggle('hidden', surfaceId !== 'settings');
     xrayRoot?.classList.toggle('hidden', surfaceId !== 'day-xray');
     hostRoot?.classList.toggle('hidden', !isPluginSurface);
 
-    if (surfaceId === 'dhunub') {
-      applyPlatformAccent(null);
-      if (opts.dhunubView) {
-        Manasat.UI.switchView(opts.dhunubView, { replaceHistory: Boolean(opts.replaceHistoryForDhunubView) });
-      } else {
-        Manasat.UI.refreshAll();
-      }
-    } else if (surfaceId === 'insights') {
+    if (surfaceId === 'insights') {
       applyPlatformAccent(null);
       renderInsightsView();
     } else if (surfaceId === 'day-xray') {
@@ -744,12 +747,17 @@
     } else if (surfaceId === 'plugins') {
       applyPlatformAccent(null);
       renderPluginsManager();
+    } else if (surfaceId === 'settings') {
+      applyPlatformAccent(null);
+      Manasat.UI.populateSettingsView();
     } else {
       if (!activeRegistry.has(surfaceId)) {
-        activateSurfaceDOM('dhunub');
+        activateSurfaceDOM(getDefaultHomePlatformId());
         return;
       }
-      mountPlugin(surfaceId);
+      if (mountedPluginId !== surfaceId) {
+        mountPlugin(surfaceId);
+      }
     }
 
     updateHeaderBrand();
@@ -762,60 +770,54 @@
     const cameFromOverlay =
       (shelfOpen && shelfHasHistoryEntry) ||
       (searchOpen && searchHasHistoryEntry) ||
-      (tagExplorerOpen && tagExplorerHasHistoryEntry);
+      (tagExplorerOpen && tagExplorerHasHistoryEntry) ||
+      (backupCenterOpen && backupCenterHasHistoryEntry);
 
     if (shelfOpen) closeShelf({ forNavigation: true });
     if (searchOpen) closeGlobalSearch({ forNavigation: true });
     if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
+    if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
 
-    // إذا كنا ننتقل من داخل صفحة فرعية لمنصة أخرى -> نفرّغ مكدّسها الفرعي بدون ترك حالات شبحية
     const hadPluginSubpages = pluginSubpageStack.length > 0;
     const surfaceChanged = activeSurface !== surfaceId;
 
     if (surfaceChanged) {
       unmountActivePlugin();
       if (!opts.fromPopstate) {
-        if (surfaceId === 'dhunub') {
-          surfaceStack = ['dhunub'];
-          if (opts.dhunubView) {
-            activateSurfaceDOM('dhunub', {
-              dhunubView: opts.dhunubView,
-              replaceHistoryForDhunubView: cameFromOverlay || hadPluginSubpages,
-            });
-            return;
-          }
-          if (cameFromOverlay || hadPluginSubpages) {
-            Manasat.UI?.replaceShellHistory?.('surface:dhunub');
-          }
-        } else {
-          if (surfaceStack[surfaceStack.length - 1] !== surfaceId) {
-            surfaceStack.push(surfaceId);
-          }
-          if (cameFromOverlay || hadPluginSubpages) {
-            Manasat.UI?.replaceShellHistory?.(`surface:${surfaceId}`);
-          } else {
-            Manasat.UI?.pushShellHistory?.(`surface:${surfaceId}`);
-          }
+        if (surfaceStack[surfaceStack.length - 1] !== surfaceId) {
+          surfaceStack.push(surfaceId);
+          if (surfaceStack.length > 16) surfaceStack = surfaceStack.slice(-16);
         }
-      }
-    } else {
-      if (surfaceId === 'dhunub' && opts.dhunubView) {
-        activateSurfaceDOM('dhunub', {
-          dhunubView: opts.dhunubView,
-          replaceHistoryForDhunubView: cameFromOverlay,
-        });
-        return;
-      }
-      if (cameFromOverlay && !opts.fromPopstate) {
-        if (opts.keepOverlayHistoryForFollowup) {
+        if (cameFromOverlay || hadPluginSubpages) {
           Manasat.UI?.replaceShellHistory?.(`surface:${surfaceId}`);
         } else {
-          Manasat.UI?.popShellHistorySilent?.();
+          Manasat.UI?.pushShellHistory?.(`surface:${surfaceId}`);
         }
+      }
+    } else if (cameFromOverlay && !opts.fromPopstate) {
+      if (opts.keepOverlayHistoryForFollowup) {
+        Manasat.UI?.replaceShellHistory?.(`surface:${surfaceId}`);
+      } else {
+        Manasat.UI?.popShellHistorySilent?.();
       }
     }
 
-    activateSurfaceDOM(surfaceId, opts);
+    activateSurfaceDOM(surfaceId);
+  }
+
+  function refreshActivePlatform(forceRemount = false) {
+    if (mountedPluginId && activeRegistry.has(mountedPluginId)) {
+      const plugin = activeRegistry.get(mountedPluginId);
+      if (plugin && typeof plugin.refresh === 'function') {
+        plugin.refresh();
+      } else if (forceRemount || pluginSubpageStack.length === 0) {
+        mountPlugin(mountedPluginId);
+      }
+    } else if (activeSurface === 'insights') {
+      renderInsightsView();
+    } else if (activeSurface === 'settings') {
+      Manasat.UI.populateSettingsView();
+    }
   }
 
   /* ========================================================================
@@ -825,6 +827,7 @@
     if (shelfOpen) return;
     if (searchOpen) closeGlobalSearch({ forNavigation: true });
     if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
+    if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
     shelfOpen = true;
     shelfHasHistoryEntry = true;
     renderSideShelf();
@@ -870,7 +873,7 @@
   function getVisiblePlatforms() {
     const hiddenSet = new Set(Manasat.Storage.getHiddenPlatforms());
     return Array.from(activeRegistry.values()).filter(
-      (p) => p.id === 'dhunub' || !hiddenSet.has(p.id)
+      (p) => !hiddenSet.has(p.id)
     );
   }
 
@@ -903,21 +906,32 @@
 
   function renderTodayPulse() {
     const items = computeTodayPulseItems();
-    const html = items
-      .map(
-        (it) => `
-        <button type="button" class="pulse-chip ${it.done ? 'is-done' : ''}" data-shelf-open="${escapeHTML(it.id)}" title="${it.done ? 'تم التفاعل اليوم' : 'اضغط لفتح المنصة'}">
-          <span>${escapeHTML(it.icon)}</span>
-          <span>${escapeHTML(it.label)}</span>
-          <span class="pulse-mark">${it.done ? '✓' : '○'}</span>
-        </button>`
-      )
-      .join('');
-
     const dashEl = document.getElementById('dashboard-today-pulse');
+    if (dashEl) {
+      dashEl.innerHTML = items
+        .map(
+          (it) => `
+          <button type="button" class="pulse-chip ${it.done ? 'is-done' : ''}" data-shelf-open="${escapeHTML(it.id)}" title="${it.done ? 'تم التفاعل اليوم' : 'اضغط لفتح المنصة'}">
+            <span>${escapeHTML(it.icon)}</span>
+            <span>${escapeHTML(it.label)}</span>
+            <span class="pulse-mark">${it.done ? '✓' : '○'}</span>
+          </button>`
+        )
+        .join('');
+    }
     const shelfEl = document.getElementById('shelf-today-pulse');
-    if (dashEl) dashEl.innerHTML = html;
-    if (shelfEl) shelfEl.innerHTML = html;
+    if (shelfEl) {
+      shelfEl.innerHTML = items
+        .map((it) => {
+          const shortName = String(it.label || it.name || '').replace(' اليوم', '');
+          return `
+            <button type="button" class="shelf-pulse-dot-chip ${it.done ? 'is-done' : ''}" data-shelf-open="${escapeHTML(it.id)}" title="${escapeHTML(it.label)}: ${it.done ? 'تم التفاعل اليوم' : 'لم يُسجّل اليوم'}">
+              <span class="sp-dot" aria-hidden="true"></span>
+              <span>${escapeHTML(shortName)}</span>
+            </button>`;
+        })
+        .join('');
+    }
   }
 
   function renderSideShelf() {
@@ -928,6 +942,8 @@
 
     if (insightsBtn) insightsBtn.classList.toggle('active', activeSurface === 'insights' || activeSurface === 'day-xray');
     if (pluginsBtn) pluginsBtn.classList.toggle('active', activeSurface === 'plugins');
+    const settingsBtn = document.getElementById('shelf-settings-btn');
+    if (settingsBtn) settingsBtn.classList.toggle('active', activeSurface === 'settings');
     if (!listEl) return;
 
     const visiblePlatforms = getVisiblePlatforms();
@@ -939,16 +955,16 @@
         const badge = getSafeBadge(p);
         const dotColor = p.accent || 'var(--accent-primary)';
         return `
-          <button type="button" class="shelf-item ${isActive ? 'active' : ''}" data-shelf-open="${escapeHTML(p.id)}">
+          <button type="button" class="shelf-item shelf-compact-item ${isActive ? 'active' : ''}" data-shelf-open="${escapeHTML(p.id)}">
             <span class="shelf-item-icon" style="--item-accent:${escapeHTML(dotColor)};">${escapeHTML(p.icon || '✨')}</span>
             <span class="shelf-item-body">
               <span class="shelf-item-title">${escapeHTML(p.name)}</span>
-              <span class="shelf-item-sub">${escapeHTML(p.subtitle || '')}</span>
             </span>
             ${badge ? `<span class="shelf-item-badge">${escapeHTML(badge)}</span>` : ''}
           </button>`;
       })
       .join('');
+    Manasat.GitHubSync?.updateSyncStatusDOM?.();
   }
 
   function refreshPdfScopeSelect() {
@@ -969,6 +985,7 @@
     if (searchOpen) return;
     if (shelfOpen) closeShelf({ forNavigation: true });
     if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
+    if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
     searchOpen = true;
     searchHasHistoryEntry = true;
 
@@ -1069,25 +1086,19 @@
     const plugin = activeRegistry.get(item.platformId);
     if (!plugin) return;
 
-    if (item.platformId === 'dhunub') {
-      openSurface('dhunub', { keepOverlayHistoryForFollowup: true });
+    openSurface(item.platformId, { keepOverlayHistoryForFollowup: true });
+    setTimeout(() => {
       if (typeof plugin.openSearchResult === 'function') {
-        plugin.openSearchResult(createScopedCore('dhunub'), item);
+        plugin.openSearchResult(createScopedCore(item.platformId), item);
       }
-    } else {
-      openSurface(item.platformId, { keepOverlayHistoryForFollowup: true });
-      setTimeout(() => {
-        if (typeof plugin.openSearchResult === 'function') {
-          plugin.openSearchResult(createScopedCore(item.platformId), item);
-        }
-      }, 35);
-    }
+    }, 35);
   }
 
   /* ---- مستكشف الهاشتاجات الموحّد عبر جميع المنصات (Cross-Platform Tag Explorer) ---- */
   function openTagExplorer(tag = '') {
     if (shelfOpen) closeShelf({ forNavigation: true });
     if (searchOpen) closeGlobalSearch({ forNavigation: true });
+    if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
     activeTagExplorerTag = Manasat.Hashtags.cleanTagLabel(tag);
     if (!tagExplorerOpen) {
       tagExplorerOpen = true;
@@ -1997,7 +2008,6 @@
   function collectPdfSections(rangeDays, hideDetails = false, scope = 'all') {
     const sections = [];
     getVisiblePlatforms().forEach((plugin) => {
-      if (plugin.id === 'dhunub') return;
       if (scope !== 'all' && scope !== plugin.id) return;
       if (typeof plugin.getPdfSection !== 'function') return;
       try {
@@ -2269,17 +2279,14 @@
 
     listEl.innerHTML = all
       .map((p) => {
-        const isCore = p.id === 'dhunub';
         const isImported = importedMap.has(p.id);
         const hasBuiltinFallback = builtinRegistry.has(p.id);
         const isHidden = hiddenSet.has(p.id);
-        const statusBadge = isCore
-          ? '<span class="badge badge-repented">المنصة الأساسية</span>'
-          : isImported && hasBuiltinFallback
+        const statusBadge = isImported && hasBuiltinFallback
           ? '<span class="badge badge-gold">محدّثة بالاستيراد</span>'
           : isImported
           ? '<span class="badge badge-reviewing">مستوردة بملف</span>'
-          : '<span class="badge badge-neutral">مدمجة</span>';
+          : '<span class="badge badge-neutral">ملف مستقل</span>';
 
         return `
           <article class="card" style="border-inline-start:4px solid ${escapeHTML(p.accent || 'var(--accent-primary)')};">
@@ -2296,11 +2303,7 @@
             <div class="flex-between" style="padding-top:0.55rem;border-top:1px dashed var(--border-subtle);">
               <div class="flex-row">
                 <button type="button" class="btn btn-sm btn-primary" data-shelf-open="${escapeHTML(p.id)}">فتح المنصة</button>
-                ${
-                  !isCore
-                    ? `<button type="button" class="btn btn-sm btn-secondary" data-plugin-toggle-hide="${escapeHTML(p.id)}">${isHidden ? 'إظهار في الرف' : 'إخفاء من الرف'}</button>`
-                    : ''
-                }
+                <button type="button" class="btn btn-sm btn-secondary" data-plugin-toggle-hide="${escapeHTML(p.id)}">${isHidden ? 'إظهار في الرف' : 'إخفاء من الرف'}</button>
               </div>
               <div class="flex-row">
                 ${
@@ -2317,6 +2320,10 @@
   }
 
   function handleBack(fromPopstate = false) {
+    if (backupCenterOpen) {
+      closeBackupCenter({ fromPopstate });
+      return true;
+    }
     if (tagExplorerOpen) {
       closeTagExplorer({ fromPopstate });
       return true;
@@ -2332,7 +2339,7 @@
       return true;
     }
 
-    if (activeSurface !== 'dhunub' && pluginSubpageStack.length > 0) {
+    if (!RESERVED_IDS.has(activeSurface) && pluginSubpageStack.length > 0) {
       const top = pluginSubpageStack.pop();
       if (top && typeof top.onBack === 'function') {
         const result = top.onBack({ fromPopstate });
@@ -2349,145 +2356,16 @@
       return true;
     }
 
-    if (activeSurface !== 'dhunub') {
+    if (surfaceStack.length > 1) {
       unmountActivePlugin();
-      if (surfaceStack.length > 1) surfaceStack.pop();
-      const prevSurface = surfaceStack[surfaceStack.length - 1] || 'dhunub';
-      activateSurfaceDOM(prevSurface, { fromPopstate: true });
+      surfaceStack.pop();
+      const prevSurface = surfaceStack[surfaceStack.length - 1] || getDefaultHomePlatformId();
+      activateSurfaceDOM(prevSurface);
       if (!fromPopstate) Manasat.UI?.popShellHistorySilent?.();
       return true;
     }
 
     return false;
-  }
-
-  /* ========================================================================
-     11. محوّل منصة الذنوب المدمجة (مُرقّى بـ Signals + Intents!)
-     ======================================================================== */
-  function registerDhunubAdapter() {
-    register(
-      {
-        id: 'dhunub',
-        name: 'منصة الذنوب',
-        subtitle: 'محاسبة النفس والتوبة والمتابعة العملية',
-        icon: '🌿',
-        version: Manasat.Config.APP_VERSION,
-        accent: '#1E5647',
-        supportedIntents: ['create-entry', 'open-entry'],
-        getBadge() {
-          const entries = Manasat.Storage.getEntries();
-          const open = entries.filter((e) => e.status === 'pending' || e.status === 'reviewing').length;
-          return open > 0 ? String(open) : '';
-        },
-        getTodayPulse(_core, todayYMD) {
-          const entries = Manasat.Storage.getEntries();
-          const sessions = Manasat.Storage.getSessions();
-          const covenants = Manasat.Storage.getCovenants();
-          const eToday = entries.filter((e) => toLocalYMD(e.createdAt) === todayYMD).length;
-          const sToday = sessions.filter((s) => toLocalYMD(s.date) === todayYMD).length;
-          const cToday = covenants.filter((c) => c.lastCheckedDate === todayYMD).length;
-          const total = eToday + sToday + cToday;
-          return { label: 'محاسبة اليوم', done: total > 0, count: total };
-        },
-        handleIntent(_core, action, payload = {}) {
-          if (action === 'open-entry' && payload.id) {
-            Manasat.UI.openEntryPage(payload.id);
-          } else if (action === 'create-entry') {
-            Manasat.UI.openEntryPageWithPreset(payload);
-          }
-        },
-        getDailySignals(_core, fromYMD, toYMD) {
-          const map = {};
-          const ensure = (ymd) => {
-            if (!map[ymd]) map[ymd] = { frictionCount: 0, hashtags: [], timeline: [] };
-            return map[ymd];
-          };
-          Manasat.Storage.getEntries().forEach((e) => {
-            const dt = Manasat.SessionTimer.parseDateSafe(e.occurredAt || e.createdAt);
-            const ymd = toLocalYMD(dt);
-            if (!ymd || ymd < fromYMD || ymd > toYMD) return;
-            const slot = ensure(ymd);
-            slot.frictionCount += 1;
-            (e.hashtags || []).forEach((t) => slot.hashtags.push({ tag: t, kind: 'friction' }));
-            slot.timeline.push({
-              type: 'entry',
-              id: e.id,
-              kindLabel: Manasat.Analytics.getCategoryLabel(e.category),
-              title: e.title,
-              snippet: (e.details || e.remedyNotes || '').slice(0, 95),
-              timeLabel: Manasat.SessionTimer.formatTime(dt),
-              sortKey: dt.toISOString(),
-            });
-          });
-          return map;
-        },
-        search(_core, normQuery) {
-          const hits = [];
-          Manasat.Storage.getEntries().forEach((e) => {
-            const hay = Manasat.Hashtags.normalizeArabic(
-              `${e.title} ${e.details} ${e.remedyNotes} ${e.ifThenPlan || ''} ${(e.hashtags || []).join(' ')} ${(e.triggers || []).join(' ')}`
-            );
-            if (hay.includes(normQuery)) {
-              const dt = new Date(e.occurredAt || e.createdAt);
-              hits.push({
-                type: 'entry',
-                id: e.id,
-                kindLabel: 'وقفة محاسبة',
-                title: e.title,
-                snippet: (e.details || e.remedyNotes || '').slice(0, 90),
-                dateLabel: Manasat.SessionTimer.formatGregorianDate(dt),
-              });
-            }
-          });
-          Manasat.Storage.getCovenants().forEach((c) => {
-            const hay = Manasat.Hashtags.normalizeArabic(`${c.title} ${c.replacementHabit} ${c.notes}`);
-            if (hay.includes(normQuery)) {
-              hits.push({
-                type: 'covenant',
-                id: c.id,
-                kindLabel: 'عهد عملي',
-                title: c.title,
-                snippet: c.replacementHabit || c.notes || '',
-                dateLabel: `${c.streakDays || 0} يوم`,
-              });
-            }
-          });
-          return hits;
-        },
-        openSearchResult(_core, item) {
-          if (item.type === 'entry') {
-            Manasat.UI.openEntryPage(item.id);
-          } else if (item.type === 'covenant') {
-            Manasat.UI.switchView('covenants');
-          }
-        },
-        getInsights(_core, rangeDays) {
-          const all = Manasat.Storage.getEntries();
-          const cutoff = rangeDays ? Date.now() - rangeDays * 86400000 : 0;
-          const entries = cutoff
-            ? all.filter((e) => new Date(e.occurredAt || e.createdAt).getTime() >= cutoff)
-            : all;
-          const summary = Manasat.Analytics.computeSummary(
-            entries,
-            Manasat.Storage.getSessions(),
-            Manasat.Storage.getCovenants(),
-            all
-          );
-          return {
-            totalCount: entries.length,
-            summaryLine: `${summary.steadfastDays} يوم ثبات • معدل المراجعة ${summary.reviewRate}%`,
-            activityDates: entries.map((e) => e.occurredAt || e.createdAt),
-            kpis: [
-              { label: 'أيام الثبات', value: `${summary.steadfastDays} يوم` },
-              { label: 'معدل المراجعة', value: `${summary.reviewRate}%` },
-              { label: 'الوقفات', value: String(entries.length) },
-            ],
-            insights: summary.insights,
-          };
-        },
-      },
-      { origin: 'builtin' }
-    );
   }
 
   function loadStoredPluginsOnBoot() {
@@ -2504,6 +2382,235 @@
         console.warn(`Skipped invalid stored plugin ${rec.id}:`, err);
       }
     });
+  }
+
+  /* ========================================================================
+     10.5. مركز النسخ والاستعادة الشاملة + الرفع الإجباري الشامل إلى GitHub
+     ======================================================================== */
+  function flushActiveDrafts() {
+    try {
+      if (mountedPluginId && activeRegistry.has(mountedPluginId)) {
+        const plugin = activeRegistry.get(mountedPluginId);
+        if (plugin && typeof plugin.flushBeforeSync === 'function') {
+          plugin.flushBeforeSync();
+        }
+      }
+    } catch (err) {
+      console.warn('flushActiveDrafts warning:', err);
+    }
+  }
+
+  function triggerDownloadFile(filename, content) {
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function formatInventorySummaryLine(inv) {
+    if (!inv) return '';
+    const parts = [
+      `${inv.dhunubEntries} وقفة`,
+      `${inv.goals2027Goals} هدف و${inv.goals2027Logs} يومية`,
+      `${inv.shukrGratitudes + inv.shukrStories} شكر`,
+      `${inv.basiraExperiences} بصيرة`,
+    ];
+    if (inv.installedPlugins > 0) parts.push(`${inv.installedPlugins} منصة مخصّصة/محدّثة`);
+    if (inv.extraPlatformsCount > 0) parts.push(`${inv.extraPlatformsCount} منصة إضافية`);
+    return parts.join(' • ');
+  }
+
+  function renderBackupCenter() {
+    const grid = document.getElementById('bc-inventory-grid');
+    const sizeBadge = document.getElementById('bc-size-badge');
+    const est = Manasat.Storage.estimateBackupSize();
+    const inv = est.inventory;
+
+    if (sizeBadge) sizeBadge.textContent = est.sizeKB;
+    if (grid) {
+      grid.innerHTML = `
+        <div class="bc-inv-tile"><span>🌿 منصة الذنوب</span><small>${inv.dhunubEntries} وقفة • ${inv.dhunubCovenants} عهد • ${inv.dhunubSessions} جلسة</small></div>
+        <div class="bc-inv-tile"><span>◎ أهداف 2027</span><small>${inv.goals2027Goals} هدف • ${inv.goals2027Logs} يومية • ${inv.goals2027TodayTasks} مهمة</small></div>
+        <div class="bc-inv-tile"><span>✨ منصة الشكر</span><small>${inv.shukrGratitudes} نعمة • ${inv.shukrStories} موقف لطف</small></div>
+        <div class="bc-inv-tile"><span>🧭 منصة البصيرة</span><small>${inv.basiraExperiences} تجربة • ${inv.basiraCapsules} كبسولة</small></div>
+        <div class="bc-inv-tile"><span>🧩 الإضافات والتحديثات</span><small>${inv.installedPlugins} منصة مستوردة/محدّثة${inv.extraPlatformsCount > 0 ? ` • +${inv.extraPlatformsCount} أخرى` : ''}</small></div>
+        <div class="bc-inv-tile"><span>🔗 الروابط والتخصيصات</span><small>${inv.synapseLinks} رابط • الإعدادات والمظهر</small></div>
+      `;
+    }
+    Manasat.GitHubSync?.updateSyncStatusDOM?.();
+  }
+
+  function openBackupCenter() {
+    if (shelfOpen) closeShelf({ forNavigation: true });
+    if (searchOpen) closeGlobalSearch({ forNavigation: true });
+    if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
+    if (backupCenterOpen) return;
+    backupCenterOpen = true;
+    backupCenterHasHistoryEntry = true;
+    document.getElementById('backup-center-modal')?.classList.remove('hidden');
+    renderBackupCenter();
+    Manasat.UI?.pushShellHistory?.('backup-center');
+  }
+
+  function closeBackupCenter(opts = {}) {
+    if (!backupCenterOpen) return;
+    backupCenterOpen = false;
+    document.getElementById('backup-center-modal')?.classList.add('hidden');
+    const hadHistory = backupCenterHasHistoryEntry;
+    backupCenterHasHistoryEntry = false;
+    if (hadHistory && !opts.fromPopstate && !opts.forNavigation) {
+      Manasat.UI?.popShellHistorySilent?.();
+    }
+  }
+
+  async function runForcedCloudSync() {
+    const cfg = await Manasat.GitHubSync.loadSyncConfigAsync();
+    const tokenInput = document.getElementById('gh-token-input')?.value?.trim() || '';
+    const gistInput = document.getElementById('gh-gist-id-input')?.value?.trim() || '';
+    const token = cfg.token || tokenInput;
+    const gistId = cfg.gistId || gistInput;
+
+    if (!token) {
+      const go = await Manasat.UI.showModal({
+        title: 'ربط GitHub مطلوب للرفع السحابي',
+        message: 'لم يتم حفظ رمز GitHub Token بعد. هل تريد فتح الإعدادات الآن لإدخاله وتفعيل الرفع الشامل؟',
+        confirmText: 'فتح إعدادات GitHub',
+      });
+      if (go) {
+        if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
+        openSurface('settings');
+      }
+      return null;
+    }
+
+    const settings = Manasat.Storage.getSettings();
+    const encrypt = Boolean(settings.enableAesSync);
+    let passphrase = document.getElementById('gh-aes-pass-input')?.value || Manasat.Auth.getSessionPassphrase() || '';
+
+    if (encrypt && !passphrase) {
+      passphrase = await Manasat.UI.showModal({
+        title: 'عبارة تشفير الرفع السحابي (AES-256)',
+        message: 'التشفير السحابي مفعّل — أدخل عبارة التشفير لإتمام الرفع الإجباري الشامل إلى GitHub:',
+        confirmText: 'تشفير ورفع الآن',
+        inputPlaceholder: 'عبارة التشفير السرية...',
+        inputType: 'password',
+      });
+      if (!passphrase) return null;
+    }
+
+    try {
+      const res = await Manasat.GitHubSync.pushToGist({
+        token,
+        gistId,
+        encrypt,
+        passphrase,
+      });
+
+      const gistEl = document.getElementById('gh-gist-id-input');
+      if (gistEl) gistEl.value = res.gistId;
+      if (backupCenterOpen) renderBackupCenter();
+      Manasat.UI.populateSettingsView();
+
+      Manasat.UI.toast(
+        `✓ تم الرفع الإجباري الشامل لـ GitHub بنجاح — الحجم المؤكّد: ${res.sizeKB}${res.encrypted ? ' (مشفّر 🔐)' : ''} • ${formatInventorySummaryLine(res.inventory)}`,
+        'success',
+        5500
+      );
+      return res;
+    } catch (err) {
+      Manasat.UI.toast(err.message || 'تعذّر الرفع السحابي إلى GitHub.', 'danger', 4800);
+      return null;
+    }
+  }
+
+  async function applyInteractiveBackupRestore(rawText, sourceLabel = 'ملف النسخة الاحتياطية') {
+    let passphrase = document.getElementById('gh-aes-pass-input')?.value || Manasat.Auth.getSessionPassphrase() || '';
+    let info = null;
+
+    try {
+      info = await Manasat.Storage.inspectBackupJSON(rawText, passphrase);
+    } catch (err) {
+      if (err.message === 'NEED_PASSPHRASE') {
+        passphrase = await Manasat.UI.showModal({
+          title: 'نسخة احتياطية مشفّرة (AES-256)',
+          message: `أدخل عبارة فك التشفير لمعاينة واستعادة ${sourceLabel}:`,
+          confirmText: 'فك التشفير والمعاينة',
+          inputPlaceholder: 'عبارة فك التشفير...',
+          inputType: 'password',
+        });
+        if (!passphrase) return null;
+        info = await Manasat.Storage.inspectBackupJSON(rawText, passphrase);
+      } else {
+        throw err;
+      }
+    }
+
+    const dateStr = info.exportedAt
+      ? `${Manasat.SessionTimer.formatGregorianDate(new Date(info.exportedAt))} • ${Manasat.SessionTimer.formatTime(new Date(info.exportedAt))}`
+      : 'غير محدد';
+    const pluginsText = info.plugins.length > 0
+      ? ` — تتضمّن ${info.plugins.length} منصة مخصّصة/محدّثة (${info.plugins.map((p) => p.name).join('، ')})`
+      : '';
+
+    const mode = await Manasat.UI.showChoiceModal({
+      title: `استعادة شاملة لكل المنصات (${info.sizeKB})`,
+      message: `تاريخ النسخة: ${dateStr}. المحتوى: ${formatInventorySummaryLine(info.inventory)}${pluginsText}. اختر طريقة الاستعادة:`,
+      choices: [
+        { value: 'replace', label: '🔄 استبدال كامل (تطابق 100% شامل التحديثات والحذف)', variant: 'btn-primary' },
+        { value: 'merge', label: '➕ دمج ذكي مع البيانات الحالية (بدون مسح)', variant: 'btn-secondary' },
+        { value: 'cancel', label: 'إلغاء', variant: 'btn-ghost' },
+      ],
+    });
+
+    if (!mode || mode === 'cancel') return null;
+
+    const res = await Manasat.Storage.importBackupJSON(rawText, mode, passphrase);
+    reloadImportedPlugins();
+    Manasat.UI.refreshAll();
+    if (backupCenterOpen) renderBackupCenter();
+
+    Manasat.UI.toast(
+      `✓ تمت الاستعادة الشاملة (${mode === 'replace' ? 'تطابق كامل' : 'دمج ذكي'} • ${info.sizeKB}) — ${formatInventorySummaryLine(res.inventory)}`,
+      'success',
+      5200
+    );
+    return { ...res, mode, sizeKB: info.sizeKB };
+  }
+
+  async function runCloudRestoreInteractive() {
+    const cfg = await Manasat.GitHubSync.loadSyncConfigAsync();
+    const token = cfg.token || document.getElementById('gh-token-input')?.value?.trim() || '';
+    const gistId = cfg.gistId || document.getElementById('gh-gist-id-input')?.value?.trim() || '';
+
+    if (!token || !gistId) {
+      Manasat.UI.toast('يرجى إدخال GitHub Token ومعرّف Secret Gist في الإعدادات أولاً.', 'warning', 3800);
+      return null;
+    }
+
+    try {
+      Manasat.UI.toast('جارٍ جلب النسخة الشاملة من GitHub...', 'info', 2000);
+      const fetched = await Manasat.GitHubSync.fetchRawGistContent({ token, gistId });
+      const res = await applyInteractiveBackupRestore(fetched.rawContent, `نسخة GitHub (${fetched.sizeKB})`);
+      if (res) {
+        await Manasat.GitHubSync.saveSyncConfigAsync({
+          token,
+          gistId,
+          lastSyncAt: new Date().toISOString(),
+          lastSyncBytes: fetched.bytes,
+          lastFilename: fetched.filename,
+        });
+        Manasat.GitHubSync.updateSyncStatusDOM();
+      }
+      return res;
+    } catch (err) {
+      Manasat.UI.toast(err.message || 'تعذّرت الاستعادة من GitHub.', 'danger', 4500);
+      return null;
+    }
   }
 
   function bindShellEvents() {
@@ -2703,29 +2810,74 @@
     });
 
     document.getElementById('shelf-settings-btn')?.addEventListener('click', () => {
-      openSurface('dhunub', { dhunubView: 'settings' });
+      openSurface('settings');
     });
 
-    document.getElementById('shelf-full-backup-btn')?.addEventListener('click', async () => {
+    // زر الرفع الإجباري الشامل إلى GitHub مباشرة من الرف الجانبي
+    document.getElementById('shelf-force-sync-btn')?.addEventListener('click', () => {
+      runForcedCloudSync();
+    });
+
+    // فتح مركز النسخ والاستعادة الشاملة من الرف الجانبي
+    document.getElementById('shelf-backup-center-btn')?.addEventListener('click', openBackupCenter);
+    document.getElementById('bc-close-btn')?.addEventListener('click', () => closeBackupCenter());
+    document.getElementById('backup-center-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'backup-center-modal') closeBackupCenter();
+    });
+    document.getElementById('bc-open-gh-settings-btn')?.addEventListener('click', () => {
+      closeBackupCenter({ forNavigation: true });
+      openSurface('settings');
+    });
+    document.getElementById('bc-force-push-btn')?.addEventListener('click', () => {
+      runForcedCloudSync();
+    });
+    document.getElementById('bc-cloud-pull-btn')?.addEventListener('click', () => {
+      runCloudRestoreInteractive();
+    });
+    document.getElementById('bc-export-json-btn')?.addEventListener('click', async () => {
       try {
+        flushActiveDrafts();
         const file = await Manasat.Storage.exportBackupJSON('');
-        const blob = new Blob([file.content], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        const inv = Manasat.Storage.getBackupInventorySummary();
+        triggerDownloadFile(file.filename, file.content);
         Manasat.UI.toast(
-          `✓ تم تنزيل نسخة احتياطية شاملة لكل المنصات (${inv.dhunubEntries} وقفة • ${inv.goals2027Goals} هدف • ${inv.goals2027Logs} يومية • ${inv.shukrGratitudes + inv.shukrStories} شكر • ${inv.basiraExperiences} بصيرة)`,
+          `✓ تم تصدير النسخة الشاملة (${file.sizeKB}) — ${formatInventorySummaryLine(file.inventory)}`,
           'success',
-          4200
+          4800
         );
       } catch (err) {
-        Manasat.UI.toast('تعذّر تصدير النسخة الاحتياطية: ' + err.message, 'danger');
+        Manasat.UI.toast('تعذّر التصدير: ' + err.message, 'danger');
+      }
+    });
+    document.getElementById('bc-export-enc-btn')?.addEventListener('click', async () => {
+      const secret = await Manasat.UI.showModal({
+        title: 'تشفير النسخة الاحتياطية الشاملة (AES-256)',
+        message: 'أدخل عبارة سرية لحماية ملف النسخة الشاملة لجميع المنصات والإضافات:',
+        confirmText: 'تشفير وتنزيل',
+        inputPlaceholder: 'عبارة التشفير السرية...',
+        inputType: 'password',
+      });
+      if (!secret) return;
+      try {
+        flushActiveDrafts();
+        const file = await Manasat.Storage.exportBackupJSON(secret);
+        triggerDownloadFile(file.filename, file.content);
+        Manasat.UI.toast(`✓ تم تنزيل النسخة المشفّرة الشاملة (${file.sizeKB}) بنجاح.`, 'success', 4500);
+      } catch (err) {
+        Manasat.UI.toast(err.message, 'danger');
+      }
+    });
+
+    const bcFileInput = document.getElementById('bc-import-file-input');
+    document.getElementById('bc-import-file-btn')?.addEventListener('click', () => bcFileInput?.click());
+    bcFileInput?.addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      ev.target.value = '';
+      try {
+        await applyInteractiveBackupRestore(text, `الملف «${file.name}»`);
+      } catch (err) {
+        Manasat.UI.toast(err.message || 'تعذّر قراءة ملف النسخة الاحتياطية.', 'danger', 4500);
       }
     });
 
@@ -2784,7 +2936,6 @@
 
   function init() {
     initialized = true;
-    registerDhunubAdapter();
 
     while (prebootQueue.length > 0) {
       const item = prebootQueue.shift();
@@ -2797,22 +2948,22 @@
 
     loadStoredPluginsOnBoot();
     bindShellEvents();
-    updateHeaderBrand();
-    renderSideShelf();
-    renderQuickSwitcher();
-    renderTodayPulse();
+
+    const initial = getDefaultHomePlatformId();
+    surfaceStack = [initial];
+    activateSurfaceDOM(initial);
     refreshPdfScopeSelect();
   }
 
   function onThemeChanged() {
-    if (activeSurface !== 'dhunub' && activeSurface !== 'insights' && activeSurface !== 'plugins' && activeSurface !== 'day-xray') {
+    if (!RESERVED_IDS.has(activeSurface)) {
       applyPlatformAccent(activeRegistry.get(activeSurface));
     }
   }
 
   function resetImportedRegistry() {
-    if (activeSurface !== 'dhunub' && !builtinRegistry.has(activeSurface)) {
-      openSurface('dhunub');
+    if (!RESERVED_IDS.has(activeSurface) && !builtinRegistry.has(activeSurface)) {
+      openSurface(getDefaultHomePlatformId());
     }
     Array.from(activeRegistry.keys()).forEach((id) => {
       if (builtinRegistry.has(id)) {
@@ -2831,10 +2982,28 @@
   }
 
   function reloadImportedPlugins() {
+    // 1. إعادة تعيين السجل النشط إلى المنصات المدمجة وإزالة أي منصة مستوردة محذوفة
+    Array.from(activeRegistry.keys()).forEach((id) => {
+      if (builtinRegistry.has(id)) {
+        activeRegistry.set(id, builtinRegistry.get(id));
+      } else {
+        activeRegistry.delete(id);
+        document.getElementById(`platform-style-${id}`)?.remove();
+      }
+    });
+    // 2. إعادة تحميل كل المنصات المستوردة/المحدّثة من النسخة المستعادة
     loadStoredPluginsOnBoot();
-    if (mountedPluginId && activeRegistry.has(mountedPluginId)) {
-      mountPlugin(mountedPluginId);
+
+    // 3. إعادة تركيب المنصة النشطة أو الانتقال الآمن لو حُذفت أو أُخفيت
+    const hiddenSet = new Set(Manasat.Storage.getHiddenPlatforms());
+    if (!RESERVED_IDS.has(activeSurface)) {
+      if (!activeRegistry.has(activeSurface) || hiddenSet.has(activeSurface)) {
+        openSurface(getDefaultHomePlatformId());
+      } else {
+        mountPlugin(activeSurface);
+      }
     }
+
     renderSideShelf();
     renderQuickSwitcher();
     renderTodayPulse();
@@ -2852,10 +3021,17 @@
     closeGlobalSearch,
     openTagExplorer,
     closeTagExplorer,
+    openBackupCenter,
+    closeBackupCenter,
     openDayXRay,
+    flushActiveDrafts,
+    runForcedCloudSync,
+    runCloudRestoreInteractive,
+    applyInteractiveBackupRestore,
     isShelfOpen: () => shelfOpen,
     isSearchOpen: () => searchOpen,
     isTagExplorerOpen: () => tagExplorerOpen,
+    isBackupCenterOpen: () => backupCenterOpen,
     openSurface,
     getActiveSurface: () => activeSurface,
     hasActiveSubpage: () => pluginSubpageStack.length > 0,
@@ -2866,6 +3042,7 @@
     openLinkRef,
     getPlatformMeta,
     importPlatformCode,
+    refreshActivePlatform,
     renderSideShelf,
     renderQuickSwitcher,
     renderTodayPulse,

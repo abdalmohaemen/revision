@@ -197,18 +197,18 @@
     const greg = Manasat.SessionTimer.formatGregorianDate(now);
     const wisdom = Manasat.SpiritualData.getDailyWisdom();
 
-    const includeDhunub = scope === 'all' || scope === 'dhunub';
     const pluginSections = global.ManasatCore?.collectPdfSections
       ? global.ManasatCore.collectPdfSections(rangeDays, hideDetails, scope)
       : [];
+    const hasDhunubPluginSection = pluginSections.some((s) => s.id === 'dhunub');
+    const includeDhunubFallback = !hasDhunubPluginSection && (scope === 'all' || scope === 'dhunub');
 
     const scopeTitle =
-      scope === 'all' ? 'التقرير التنفيذي الشامل — جميع المنصات'
-      : scope === 'dhunub' ? 'تقرير محاسبة النفس والتوبة — منصة الذنوب'
-      : `تقرير ${pluginSections[0]?.name || 'المنصة'}`;
+      scope === 'all' ? 'التقرير التنفيذي الشامل — مراجعة (جميع المنصات)'
+      : `تقرير ${pluginSections[0]?.name || 'المنصة'} — مراجعة`;
 
     const ribbonHtml = scope === 'all' ? buildExecutiveRibbon(rangeDays) : '';
-    const dhunubHtml = includeDhunub ? buildDhunubSection(range, hideDetails) : '';
+    const dhunubHtml = includeDhunubFallback ? buildDhunubSection(range, hideDetails) : '';
     const pluginsHtml = pluginSections.map((s) => s.html).join('');
 
     const html = `
@@ -233,7 +233,7 @@
       </div>
 
       <div class="pdf-footer">
-        <span>محراب النفس — التقرير الشامل لجميع المنصات (محلي 100%)</span>
+        <span>مراجعة — التقرير الشامل لجميع المنصات (محلي 100%)</span>
         <span>«إنّ الله يحبّ التوابين ويحبّ المتطهرين»</span>
       </div>
     `;
@@ -267,7 +267,7 @@
     const html = `
       <div class="pdf-banner">
         <div>
-          <h1>ملخص شهر ${escapeHTML(digest.curMonth.label)} — محراب النفس</h1>
+          <h1>ملخص شهر ${escapeHTML(digest.curMonth.label)} — مراجعة</h1>
           <p>ملخص هجري شامل عبر جميع منصاتك • مقارنة بشهر ${escapeHTML(digest.prevMonth.label || 'السابق')}</p>
         </div>
         <div class="pdf-meta-box"><div>${escapeHTML(hijri)}</div><div>${escapeHTML(greg)}</div></div>
@@ -294,7 +294,7 @@
         <div class="pdf-quote-text">${escapeHTML(wisdom.text)}</div>
         <div style="font-size:11px;color:#7C5C24;font-weight:600;">${escapeHTML(wisdom.source)}</div>
       </div>
-      <div class="pdf-footer"><span>ملخص الشهر الهجري — محراب النفس (محلي 100%)</span><span>«لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ»</span></div>
+      <div class="pdf-footer"><span>ملخص الشهر الهجري — مراجعة (محلي 100%)</span><span>«لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ»</span></div>
     `;
 
     const root = document.getElementById('print-report-root');
@@ -339,7 +339,7 @@
     const html = `
       <div class="pdf-banner">
         <div>
-          <h1>التقرير السنوي الشامل لعام ${escapeHTML(digest.yearLabel)} — محراب النفس</h1>
+          <h1>التقرير السنوي الشامل لعام ${escapeHTML(digest.yearLabel)} — مراجعة</h1>
           <p>حصاد عام كامل عبر جميع منصاتك • ${digest.calMode === 'hijri' ? 'التقويم الهجري' : 'التقويم الميلادي'}</p>
         </div>
         <div class="pdf-meta-box"><div>${escapeHTML(hijri)}</div><div>${escapeHTML(greg)}</div></div>
@@ -376,7 +376,7 @@
         <div class="pdf-quote-text">${escapeHTML(wisdom.text)}</div>
         <div style="font-size:11px;color:#7C5C24;font-weight:600;">${escapeHTML(wisdom.source)}</div>
       </div>
-      <div class="pdf-footer"><span>التقرير السنوي الشامل — محراب النفس (محلي 100%)</span><span>«والذين جاهدوا فينا لنهدينّهم سبلنا»</span></div>
+      <div class="pdf-footer"><span>التقرير السنوي الشامل — مراجعة (محلي 100%)</span><span>«والذين جاهدوا فينا لنهدينّهم سبلنا»</span></div>
     `;
 
     const root = document.getElementById('print-report-root');
@@ -389,5 +389,6 @@
     generateReport,
     generateMonthlyDigestReport,
     generateAnnualDigestReport,
+    buildDhunubSection,
   };
 })(window);

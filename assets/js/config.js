@@ -1,5 +1,5 @@
 /**
- * config.js — الإعدادات العامة وثوابت تطبيق «منصة الذنوب» والنواة الموحّدة
+ * config.js — الإعدادات العامة وثوابت تطبيق «مراجعة» والنواة الموحّدة
  */
 (function (global) {
   'use strict';
@@ -7,7 +7,7 @@
   const Manasat = (global.Manasat = global.Manasat || {});
 
   Manasat.Config = Object.freeze({
-    APP_NAME: 'منصة الذنوب',
+    APP_NAME: 'مراجعة',
     APP_SUBTITLE: 'مساحة هادئة لمحاسبة النفس والتوبة والمتابعة العملية',
     APP_VERSION: '5.1.0',
 

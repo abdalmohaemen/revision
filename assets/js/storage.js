@@ -962,19 +962,105 @@
     };
   }
 
+  function formatBytesKB(bytes) {
+    const b = Math.max(0, Number(bytes || 0));
+    if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(b / 1024).toFixed(1)} KB`;
+  }
+
+  function computeStringBytes(str) {
+    try {
+      return new Blob([String(str || '')]).size;
+    } catch (_) {
+      return String(str || '').length;
+    }
+  }
+
+  function estimateBackupSize() {
+    const backup = buildBackupObject();
+    const jsonString = JSON.stringify(backup);
+    const bytes = computeStringBytes(jsonString);
+    return {
+      bytes,
+      sizeKB: formatBytesKB(bytes),
+      inventory: backup.inventory,
+    };
+  }
+
+  function summarizePayloadInventory(payload) {
+    const pd = (payload && payload.platformsData && typeof payload.platformsData === 'object') ? payload.platformsData : {};
+    const shukr = pd.shukr || {};
+    const basira = pd.basira || {};
+    const g27 = pd.goals2027 || {};
+    const otherPids = Object.keys(pd).filter((id) => !['shukr', 'basira', 'goals2027'].includes(id));
+    return {
+      dhunubEntries: Array.isArray(payload.entries) ? payload.entries.length : 0,
+      dhunubCovenants: Array.isArray(payload.covenants) ? payload.covenants.length : 0,
+      dhunubSessions: Array.isArray(payload.sessions) ? payload.sessions.length : 0,
+      goals2027Goals: Array.isArray(g27.goals) ? g27.goals.length : 0,
+      goals2027Logs: Array.isArray(g27.logs) ? g27.logs.length : 0,
+      goals2027TodayTasks: Array.isArray(g27.todayTasks) ? g27.todayTasks.length : 0,
+      shukrGratitudes: Array.isArray(shukr.gratitudes) ? shukr.gratitudes.length : 0,
+      shukrStories: Array.isArray(shukr.stories) ? shukr.stories.length : 0,
+      basiraExperiences: Array.isArray(basira.experiences) ? basira.experiences.length : 0,
+      basiraCapsules: Array.isArray(basira.capsules) ? basira.capsules.length : 0,
+      synapseLinks: Array.isArray(payload.synapseLinks) ? payload.synapseLinks.length : 0,
+      installedPlugins: Array.isArray(payload.installedPlugins) ? payload.installedPlugins.length : 0,
+      extraPlatformsCount: otherPids.length,
+    };
+  }
+
+  async function inspectBackupJSON(rawText, decryptPassphrase = '') {
+    const bytes = computeStringBytes(rawText);
+    let parsed = JSON.parse(rawText);
+    let wasEncrypted = false;
+    if (parsed && parsed.encrypted) {
+      wasEncrypted = true;
+      if (!decryptPassphrase) throw new Error('NEED_PASSPHRASE');
+      const decryptedStr = await Manasat.Crypto.decryptAES(parsed, decryptPassphrase);
+      parsed = JSON.parse(decryptedStr);
+    }
+    const payload = parsed.data || parsed;
+    if (!payload || !Array.isArray(payload.entries)) {
+      throw new Error('ملف النسخة الاحتياطية غير متوافق مع مراجعة.');
+    }
+    const plugins = Array.isArray(payload.installedPlugins)
+      ? payload.installedPlugins.map((p) => ({ id: p.id, name: p.name || p.id, version: p.version || '1.0.0' }))
+      : [];
+    return {
+      encrypted: wasEncrypted,
+      app: parsed.app || 'مراجعة',
+      version: parsed.version || '',
+      exportedAt: parsed.exportedAt || null,
+      bytes,
+      sizeKB: formatBytesKB(bytes),
+      inventory: summarizePayloadInventory(payload),
+      plugins,
+    };
+  }
+
   async function exportBackupJSON(encryptPassphrase = '') {
     const backup = buildBackupObject();
     const jsonString = JSON.stringify(backup, null, 2);
     if (encryptPassphrase) {
       const encrypted = await Manasat.Crypto.encryptAES(jsonString, encryptPassphrase);
+      const content = JSON.stringify(encrypted, null, 2);
+      const bytes = computeStringBytes(content);
       return {
-        filename: `manasat-backup-${new Date().toISOString().slice(0, 10)}.enc.json`,
-        content: JSON.stringify(encrypted, null, 2),
+        filename: `murajaa-backup-${new Date().toISOString().slice(0, 10)}.enc.json`,
+        content,
+        bytes,
+        sizeKB: formatBytesKB(bytes),
+        inventory: backup.inventory,
       };
     }
+    const bytes = computeStringBytes(jsonString);
     return {
-      filename: `manasat-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      filename: `murajaa-backup-${new Date().toISOString().slice(0, 10)}.json`,
       content: jsonString,
+      bytes,
+      sizeKB: formatBytesKB(bytes),
+      inventory: backup.inventory,
     };
   }
 
@@ -983,7 +1069,9 @@
     (incoming || []).forEach((item) => {
       if (!item || !item.id) return;
       const prev = map.get(item.id);
-      if (!prev || new Date(item.updatedAt || item.createdAt || 0) >= new Date(prev.updatedAt || prev.createdAt || 0)) {
+      const incTs = new Date(item.updatedAt || item.installedAt || item.createdAt || 0).getTime() || 0;
+      const prevTs = prev ? (new Date(prev.updatedAt || prev.installedAt || prev.createdAt || 0).getTime() || 0) : -1;
+      if (!prev || incTs >= prevTs) {
         map.set(item.id, item);
       }
     });
@@ -1000,7 +1088,7 @@
 
     const payload = parsed.data || parsed;
     if (!payload || !Array.isArray(payload.entries)) {
-      throw new Error('ملف النسخة الاحتياطية غير متوافق مع منصة الذنوب.');
+      throw new Error('ملف النسخة الاحتياطية غير متوافق مع مراجعة.');
     }
 
     // استعادة نسخة احتياطية صالحة تفتح القفل الآمن للخزنة
@@ -1099,14 +1187,23 @@
       } catch (_) {}
     }
 
+    const dedupeTagList = (a, b) => {
+      const merged = [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])];
+      return Manasat.Hashtags?.deduplicateTags ? Manasat.Hashtags.deduplicateTags(merged) : Array.from(new Set(merged));
+    };
+
     if (Array.isArray(payload.customHashtags)) {
       try {
-        global.localStorage.setItem(STORAGE_KEYS.CUSTOM_HASHTAGS, JSON.stringify(payload.customHashtags));
+        const curCustom = JSON.parse(global.localStorage.getItem(STORAGE_KEYS.CUSTOM_HASHTAGS) || '[]');
+        const nextCustom = mode === 'replace' ? payload.customHashtags : dedupeTagList(curCustom, payload.customHashtags);
+        global.localStorage.setItem(STORAGE_KEYS.CUSTOM_HASHTAGS, JSON.stringify(nextCustom));
       } catch (_) {}
     }
     if (Array.isArray(payload.hiddenHashtags)) {
       try {
-        global.localStorage.setItem(STORAGE_KEYS.HIDDEN_HASHTAGS, JSON.stringify(payload.hiddenHashtags));
+        const curHidden = JSON.parse(global.localStorage.getItem(STORAGE_KEYS.HIDDEN_HASHTAGS) || '[]');
+        const nextHidden = mode === 'replace' ? payload.hiddenHashtags : dedupeTagList(curHidden, payload.hiddenHashtags);
+        global.localStorage.setItem(STORAGE_KEYS.HIDDEN_HASHTAGS, JSON.stringify(nextHidden));
       } catch (_) {}
     }
 
@@ -1202,6 +1299,9 @@
     saveMeta,
     getMeta,
     deleteMeta,
+    formatBytesKB,
+    estimateBackupSize,
+    inspectBackupJSON,
     buildBackupObject,
     exportBackupJSON,
     getBackupInventorySummary,
