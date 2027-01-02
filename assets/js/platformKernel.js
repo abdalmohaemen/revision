@@ -28,6 +28,10 @@
   let tagExplorerHasHistoryEntry = false;
   let backupCenterOpen = false;
   let backupCenterHasHistoryEntry = false;
+  let pdfStudioOpen = false;
+  let pdfStudioHasHistoryEntry = false;
+  let insightsDigestTab = 'monthly';
+  let pdfStudioState = { style: 'pro', mode: 'full', range: 'all', platforms: null };
   let activeTagExplorerTag = '';
   let cachedTagResults = [];
 
@@ -771,12 +775,14 @@
       (shelfOpen && shelfHasHistoryEntry) ||
       (searchOpen && searchHasHistoryEntry) ||
       (tagExplorerOpen && tagExplorerHasHistoryEntry) ||
-      (backupCenterOpen && backupCenterHasHistoryEntry);
+      (backupCenterOpen && backupCenterHasHistoryEntry) ||
+      (pdfStudioOpen && pdfStudioHasHistoryEntry);
 
     if (shelfOpen) closeShelf({ forNavigation: true });
     if (searchOpen) closeGlobalSearch({ forNavigation: true });
     if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
     if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
+    if (pdfStudioOpen) closePdfStudio({ forNavigation: true });
 
     const hadPluginSubpages = pluginSubpageStack.length > 0;
     const surfaceChanged = activeSurface !== surfaceId;
@@ -828,6 +834,7 @@
     if (searchOpen) closeGlobalSearch({ forNavigation: true });
     if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
     if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
+    if (pdfStudioOpen) closePdfStudio({ forNavigation: true });
     shelfOpen = true;
     shelfHasHistoryEntry = true;
     renderSideShelf();
@@ -986,6 +993,7 @@
     if (shelfOpen) closeShelf({ forNavigation: true });
     if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
     if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
+    if (pdfStudioOpen) closePdfStudio({ forNavigation: true });
     searchOpen = true;
     searchHasHistoryEntry = true;
 
@@ -1099,6 +1107,7 @@
     if (shelfOpen) closeShelf({ forNavigation: true });
     if (searchOpen) closeGlobalSearch({ forNavigation: true });
     if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
+    if (pdfStudioOpen) closePdfStudio({ forNavigation: true });
     activeTagExplorerTag = Manasat.Hashtags.cleanTagLabel(tag);
     if (!tagExplorerOpen) {
       tagExplorerOpen = true;
@@ -1202,10 +1211,93 @@
       return dayMap.get(ymd);
     };
 
+    const pickYMDInRange = (eventDate, createdAt) => {
+      const evYMD = eventDate && /^\d{4}-\d{2}-\d{2}$/.test(String(eventDate).trim())
+        ? String(eventDate).trim()
+        : (eventDate ? toLocalYMD(eventDate) : '');
+      const crYMD = createdAt ? toLocalYMD(createdAt) : '';
+      if (evYMD && evYMD >= fromYMD && evYMD <= todayYMD) return evYMD;
+      if (crYMD && crYMD >= fromYMD && crYMD <= todayYMD) return crYMD;
+      return '';
+    };
+
+    const buildFallbackSignals = (pid) => {
+      const map = {};
+      const slotOf = (ymd) => {
+        if (!map[ymd]) map[ymd] = { focusMin: 0, leakMin: 0, frictionCount: 0, gratitudeCount: 0, clarityCount: 0, hashtags: [], timeline: [] };
+        return map[ymd];
+      };
+      if (pid === 'shukr') {
+        const d = Manasat.Storage.getPlatformData('shukr', { gratitudes: [], stories: [] });
+        (d.gratitudes || []).forEach((g) => {
+          const ymd = pickYMDInRange(g.date, g.createdAt);
+          if (!ymd) return;
+          const s = slotOf(ymd);
+          s.gratitudeCount += 1;
+          (g.hashtags || []).forEach((t) => s.hashtags.push({ tag: t, kind: 'gratitude' }));
+          s.timeline.push({ type: 'gratitude', id: g.id, kindLabel: 'شكراً لله', title: `شكراً لله على ${g.text}`, snippet: '', timeLabel: '', sortKey: g.createdAt || ymd });
+        });
+        (d.stories || []).forEach((st) => {
+          const ymd = pickYMDInRange(st.date, st.createdAt);
+          if (!ymd) return;
+          const s = slotOf(ymd);
+          s.gratitudeCount += 1;
+          (st.hashtags || []).forEach((t) => s.hashtags.push({ tag: t, kind: 'gratitude' }));
+          s.timeline.push({ type: 'story', id: st.id, kindLabel: 'موقف لطف إلهي', title: st.title, snippet: (st.body || st.lesson || '').slice(0, 90), timeLabel: '', sortKey: st.createdAt || ymd });
+        });
+      } else if (pid === 'basira') {
+        const d = Manasat.Storage.getPlatformData('basira', { experiences: [], capsules: [] });
+        (d.experiences || []).forEach((e) => {
+          const ymd = pickYMDInRange(e.date, e.createdAt);
+          if (!ymd) return;
+          const s = slotOf(ymd);
+          s.clarityCount += 1;
+          (e.hashtags || []).forEach((t) => s.hashtags.push({ tag: t, kind: 'clarity' }));
+          s.timeline.push({ type: 'experience', id: e.id, kindLabel: 'تجربة مقطّرة', title: e.insight ? `«${e.insight.slice(0, 72)}»` : e.title, snippet: e.rule || '', timeLabel: '', sortKey: e.createdAt || ymd });
+        });
+        (d.capsules || []).forEach((c) => {
+          const ymd = pickYMDInRange(c.openedAt, c.createdAt);
+          if (!ymd) return;
+          const s = slotOf(ymd);
+          s.clarityCount += 1;
+          s.timeline.push({ type: 'capsule', id: c.id, kindLabel: c.openedAt ? 'كبسولة مفتوحة' : 'كبسولة مختومة', title: `⏳ ${c.title}`, snippet: '', timeLabel: '', sortKey: c.createdAt || ymd });
+        });
+      } else if (pid === 'goals2027') {
+        const d = Manasat.Storage.getPlatformData('goals2027', { goals: [], logs: [] });
+        (d.logs || []).forEach((l) => {
+          const ymd = pickYMDInRange(l.date, l.createdAt);
+          if (!ymd) return;
+          const s = slotOf(ymd);
+          const mins = Number(l.minutes || 0);
+          if (l.kind === 'work') s.focusMin += mins;
+          else if (l.kind === 'waste') s.leakMin += mins;
+          (l.hashtags || []).forEach((t) => s.hashtags.push({ tag: t, kind: l.kind === 'waste' ? 'waste' : l.kind === 'work' ? 'work' : 'general', minutes: mins }));
+          s.timeline.push({ type: 'diary', id: l.id, date: ymd, kindLabel: l.kind === 'work' ? `إنجاز • ${formatMinutesShort(mins)}` : l.kind === 'waste' ? `وقت ضائع • ${formatMinutesShort(mins)}` : 'يومية', title: l.freeTitle || l.wasteCategory || (l.note || '').slice(0, 60) || 'قيد يومي', snippet: l.note || '', timeLabel: '', sortKey: l.createdAt || ymd });
+        });
+      } else if (pid === 'dhunub') {
+        Manasat.Storage.getEntries().forEach((e) => {
+          const ymd = pickYMDInRange(e.occurredAt, e.createdAt);
+          if (!ymd) return;
+          const s = slotOf(ymd);
+          s.frictionCount += 1;
+          (e.hashtags || []).forEach((t) => s.hashtags.push({ tag: t, kind: 'friction' }));
+          s.timeline.push({ type: 'entry', id: e.id, kindLabel: Manasat.Analytics.getCategoryLabel(e.category), title: e.title, snippet: (e.details || '').slice(0, 90), timeLabel: '', sortKey: e.occurredAt || e.createdAt || ymd });
+        });
+      }
+      return map;
+    };
+
     getVisiblePlatforms().forEach((plugin) => {
-      if (typeof plugin.getDailySignals !== 'function') return;
       try {
-        const signals = plugin.getDailySignals(createScopedCore(plugin.id), fromYMD, todayYMD);
+        let signals = null;
+        if (typeof plugin.getDailySignals === 'function') {
+          signals = plugin.getDailySignals(createScopedCore(plugin.id), fromYMD, todayYMD);
+        }
+        if (!signals || typeof signals !== 'object' || Object.keys(signals).length === 0) {
+          if (['shukr', 'basira', 'goals2027', 'dhunub'].includes(plugin.id)) {
+            signals = buildFallbackSignals(plugin.id);
+          }
+        }
         if (!signals || typeof signals !== 'object') return;
         Object.keys(signals).forEach((ymd) => {
           if (ymd < fromYMD || ymd > todayYMD) return;
@@ -1384,58 +1476,102 @@
   /* ========================================================================
      9. مرصد القيادة الشامل (Insights v2): الرادار الرباعي + السبب والنتيجة + الشهري + السنوي
      ======================================================================== */
-  function renderFourAxisRadar(reports, dayMap, rangeDays) {
-    const box = document.getElementById('ins-radar-body');
-    if (!box) return;
-
+  function computeBalanceRadarSnapshot(reports, dayMap, rangeDays) {
     const span = rangeDays ? Math.max(7, Number(rangeDays)) : 30;
     const findRep = (id) => reports.find((r) => r.id === id);
 
-    // حساب 4 محاور معيارية (0–100)
     let focusMin = 0;
     let leakMin = 0;
-    let frictionDays = 0;
     let gratitudeTotal = 0;
     let clarityTotal = 0;
     dayMap.forEach((d) => {
       focusMin += d.focusMin;
       leakMin += d.leakMin;
-      if (d.frictionCount > 0) frictionDays += 1;
       gratitudeTotal += d.gratitudeCount;
       clarityTotal += d.clarityCount;
     });
 
+    // توحيد المصدر: إذا كان تقرير المنصة يقرأ عدداً أكبر ضمن النطاق نعتمد الأعلى ضماناً لعدم إسقاط أي قيد
+    const shRep = findRep('shukr');
+    const bsRep = findRep('basira');
+    if (shRep && shRep.totalCount > gratitudeTotal) gratitudeTotal = shRep.totalCount;
+    if (bsRep && bsRep.totalCount > clarityTotal) clarityTotal = bsRep.totalCount;
+
     const g27Data = Manasat.Storage.getPlatformData('goals2027', { goals: [], dailyTargetMinutes: 90 });
+    const shData = Manasat.Storage.getPlatformData('shukr', { gratitudes: [], stories: [], hamd: { count: 0 } });
+    const bsData = Manasat.Storage.getPlatformData('basira', { experiences: [], capsules: [] });
+
     const targetTotal = Math.max(60, Number(g27Data.dailyTargetMinutes || 90) * Math.min(span, 30) * 0.5);
     const focusRatio = focusMin + leakMin > 0 ? focusMin / (focusMin + leakMin) : 0;
     const goalsScore = focusMin === 0 && (g27Data.goals || []).length > 0
-      ? 20
+      ? 18
       : Math.min(100, Math.round(Math.min(1, focusMin / targetTotal) * 70 + focusRatio * 30));
 
+    // محور الذنوب يحترم نفس النطاق المختار تماماً (rangeDays)
     const allDh = Manasat.Storage.getEntries();
-    const dhSummary = Manasat.Analytics.computeSummary(allDh, Manasat.Storage.getSessions(), Manasat.Storage.getCovenants(), allDh);
+    const cutoff = rangeDays ? Date.now() - Number(rangeDays) * 86400000 : 0;
+    const rangeDh = cutoff
+      ? allDh.filter((e) => {
+          const evT = e.occurredAt ? Manasat.SessionTimer.parseDateSafe(e.occurredAt).getTime() : 0;
+          const crT = e.createdAt ? new Date(e.createdAt).getTime() : 0;
+          return evT >= cutoff || crT >= cutoff;
+        })
+      : allDh;
+    const dhSummary = Manasat.Analytics.computeSummary(rangeDh, Manasat.Storage.getSessions(), Manasat.Storage.getCovenants(), allDh);
     const purityScore = allDh.length === 0
       ? 50
+      : rangeDh.length === 0
+      ? Math.min(100, Math.max(65, Math.round(Math.min(1, dhSummary.steadfastDays / 14) * 100)))
       : Math.min(100, Math.round(Math.min(1, dhSummary.steadfastDays / 14) * 55 + (dhSummary.reviewRate / 100) * 45));
 
+    const shAllTotal = (shData.gratitudes || []).length + (shData.stories || []).length;
     const shukrTarget = Math.max(4, Math.round(Math.min(span, 30) * 0.5));
-    const shukrScore = Math.min(100, Math.round((gratitudeTotal / shukrTarget) * 100));
+    const shukrScore = gratitudeTotal === 0 && Number(shData.hamd?.count || 0) > 0
+      ? 15
+      : Math.min(100, Math.round((gratitudeTotal / shukrTarget) * 100));
 
+    const bsAllTotal = (bsData.experiences || []).length + (bsData.capsules || []).length;
     const basiraTarget = Math.max(3, Math.round(Math.min(span, 30) * 0.25));
     const basiraScore = Math.min(100, Math.round((clarityTotal / basiraTarget) * 100));
 
+    const shExtra = rangeDays && shAllTotal > gratitudeTotal ? ` (الكل: ${shAllTotal})` : (Number(shData.hamd?.count || 0) > 0 ? ` • ${shData.hamd.count} حمد` : '');
+    const bsExtra = rangeDays && bsAllTotal > clarityTotal ? ` (الكل: ${bsAllTotal})` : '';
+
     const axes = [
-      { id: 'goals2027', label: 'الإنجاز والزخم', icon: '🎯', score: goalsScore, accent: '#0F6B7A', detail: `مُثمر ${formatMinutesShort(focusMin)} • نقاء ${Math.round(focusRatio * 100)}%` },
+      { id: 'goals2027', label: 'الإنجاز والزخم', icon: '◎', score: goalsScore, accent: '#0F6B7A', detail: `مُثمر ${formatMinutesShort(focusMin)} • نقاء ${Math.round(focusRatio * 100)}%` },
       { id: 'dhunub', label: 'النقاء والثبات', icon: '🌿', score: purityScore, accent: '#1E5647', detail: `${dhSummary.steadfastDays} يوم ثبات • مراجعة ${dhSummary.reviewRate}%` },
-      { id: 'shukr', label: 'الامتنان والرضا', icon: '✨', score: shukrScore, accent: '#9E7027', detail: `${gratitudeTotal} تقييد شكر ولطف` },
-      { id: 'basira', label: 'الوضوح والحكمة', icon: '🧭', score: basiraScore, accent: '#3A5284', detail: `${clarityTotal} تجربة مقطّرة وكبسولة` },
+      { id: 'shukr', label: 'الامتنان والرضا', icon: '✨', score: shukrScore, accent: '#9E7027', detail: `${gratitudeTotal} تقييد شكر ولطف${shExtra}` },
+      { id: 'basira', label: 'الوضوح والحكمة', icon: '🧭', score: basiraScore, accent: '#3A5284', detail: `${clarityTotal} تجربة مقطّرة وكبسولة${bsExtra}` },
     ].filter((ax) => ax.id === 'dhunub' || findRep(ax.id));
 
-    // بناء رسم SVG العنكبوتي الرباعي
+    const overallScore = axes.length > 0
+      ? Math.round(axes.reduce((s, a) => s + a.score, 0) / axes.length)
+      : 0;
+
+    return { axes, overallScore };
+  }
+
+  function getBalanceRadarSnapshot(rangeDays = null) {
+    const reports = collectAllPlatformTelemetry(rangeDays);
+    const dayMap = collectDailySignals(rangeDays);
+    return computeBalanceRadarSnapshot(reports, dayMap, rangeDays);
+  }
+
+  function renderFourAxisRadar(reports, dayMap, rangeDays) {
+    const box = document.getElementById('ins-radar-body');
+    if (!box) return;
+
+    const snap = computeBalanceRadarSnapshot(reports, dayMap, rangeDays);
+    const { axes, overallScore } = snap;
+    const badgeEl = document.getElementById('ins-overall-balance-badge');
+    if (badgeEl) {
+      badgeEl.textContent = `التوازن العام: ${overallScore} / 100`;
+    }
+
     const cx = 115;
     const cy = 115;
-    const maxR = 76;
-    const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; // أعلى، يمين، أسفل، يسار
+    const maxR = 74;
+    const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
     const pt = (r, a) => `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
 
     const gridPolys = [0.25, 0.5, 0.75, 1]
@@ -1443,17 +1579,18 @@
       .join('');
 
     const paddedAxes = [
-      axes[0] || { label: 'الإنجاز', score: 0 },
-      axes[1] || { label: 'الثبات', score: 0 },
-      axes[2] || { label: 'الامتنان', score: 0 },
-      axes[3] || { label: 'البصيرة', score: 0 },
+      axes[0] || { label: 'الإنجاز', score: 0, accent: '#0F6B7A' },
+      axes[1] || { label: 'النقاء', score: 0, accent: '#1E5647' },
+      axes[2] || { label: 'الامتنان', score: 0, accent: '#9E7027' },
+      axes[3] || { label: 'الوضوح', score: 0, accent: '#3A5284' },
     ];
 
-    const dataPoints = paddedAxes.map((ax, i) => pt(maxR * Math.max(0.08, ax.score / 100), angles[i]));
+    const dataPoints = paddedAxes.map((ax, i) => pt(maxR * Math.max(0.05, ax.score / 100), angles[i]));
     const dots = paddedAxes
       .map((ax, i) => {
-        const r = maxR * Math.max(0.08, ax.score / 100);
-        return `<circle class="radar-point" cx="${(cx + r * Math.cos(angles[i])).toFixed(1)}" cy="${(cy + r * Math.sin(angles[i])).toFixed(1)}" r="4"></circle>`;
+        const r = maxR * Math.max(0.05, ax.score / 100);
+        const fill = ax.score > 0 ? ax.accent : 'var(--border-strong)';
+        return `<circle cx="${(cx + r * Math.cos(angles[i])).toFixed(1)}" cy="${(cy + r * Math.sin(angles[i])).toFixed(1)}" r="${ax.score > 0 ? 4.5 : 3}" fill="${fill}" stroke="var(--bg-surface)" stroke-width="1.5"></circle>`;
       })
       .join('');
 
@@ -1465,10 +1602,10 @@
             ${angles.map((a) => `<line class="radar-axis-line" x1="${cx}" y1="${cy}" x2="${(cx + maxR * Math.cos(a)).toFixed(1)}" y2="${(cy + maxR * Math.sin(a)).toFixed(1)}"></line>`).join('')}
             <polygon class="radar-data-poly" points="${dataPoints.join(' ')}"></polygon>
             ${dots}
-            <text class="radar-label" x="${cx}" y="24" text-anchor="middle">${escapeHTML(paddedAxes[0].label.split(' ')[0])}</text>
-            <text class="radar-label" x="210" y="${cy + 4}" text-anchor="middle">${escapeHTML(paddedAxes[1].label.split(' ')[0])}</text>
+            <text class="radar-label" x="${cx}" y="22" text-anchor="middle">${escapeHTML(paddedAxes[0].label.split(' ')[0])}</text>
+            <text class="radar-label" x="208" y="${cy + 4}" text-anchor="middle">${escapeHTML(paddedAxes[1].label.split(' ')[0])}</text>
             <text class="radar-label" x="${cx}" y="214" text-anchor="middle">${escapeHTML(paddedAxes[2].label.split(' ')[0])}</text>
-            <text class="radar-label" x="20" y="${cy + 4}" text-anchor="middle">${escapeHTML(paddedAxes[3].label.split(' ')[0])}</text>
+            <text class="radar-label" x="22" y="${cy + 4}" text-anchor="middle">${escapeHTML(paddedAxes[3].label.split(' ')[0])}</text>
           </svg>
         </div>
 
@@ -1481,7 +1618,7 @@
                   <span style="font-weight:700;font-size:var(--text-sm);">${ax.icon} ${escapeHTML(ax.label)}</span>
                   <strong style="font-family:var(--font-mono);color:${escapeHTML(ax.accent)};">${ax.score}%</strong>
                 </div>
-                <div class="bar-track" style="height:6px;width:100%;"><div class="bar-fill" style="width:${Math.max(4, ax.score)}%;background:${escapeHTML(ax.accent)};"></div></div>
+                <div class="bar-track" style="height:6px;width:100%;"><div class="bar-fill" style="width:${ax.score > 0 ? Math.max(6, ax.score) : 0}%;background:${escapeHTML(ax.accent)};"></div></div>
                 <span class="text-xs text-muted">${escapeHTML(ax.detail)}</span>
               </button>`
             )
@@ -2005,13 +2142,19 @@
     return reports;
   }
 
-  function collectPdfSections(rangeDays, hideDetails = false, scope = 'all') {
+  function collectPdfSections(rangeDays, hideDetails = false, scope = 'all', opts = {}) {
     const sections = [];
+    const scopeSet = scope instanceof Set
+      ? scope
+      : Array.isArray(scope)
+      ? new Set(scope)
+      : (scope && scope !== 'all' ? new Set([scope]) : null);
+
     getVisiblePlatforms().forEach((plugin) => {
-      if (scope !== 'all' && scope !== plugin.id) return;
+      if (scopeSet && !scopeSet.has(plugin.id)) return;
       if (typeof plugin.getPdfSection !== 'function') return;
       try {
-        const html = plugin.getPdfSection(createScopedCore(plugin.id), rangeDays, hideDetails);
+        const html = plugin.getPdfSection(createScopedCore(plugin.id), rangeDays, hideDetails, opts);
         if (html && String(html).trim()) {
           sections.push({
             id: plugin.id,
@@ -2082,10 +2225,36 @@
       if (el) el.textContent = v;
     };
 
+    const rangeLbl =
+      insightsRange === '7' ? 'آخر 7 أيام'
+      : insightsRange === '30' ? 'آخر 30 يوماً'
+      : insightsRange === '365' ? 'آخر سنة'
+      : 'كامل السجل';
+    setTxt('ins-range-badge', rangeLbl);
+
+    const allTimeGrandTotal = allTimeReports.reduce((s, r) => s + r.totalCount, 0);
+    const olderCount = Math.max(0, allTimeGrandTotal - grandTotal);
+    const olderBtn = document.getElementById('ins-older-hint-btn');
+    if (olderBtn) {
+      if (rangeDays && olderCount > 0) {
+        olderBtn.textContent = `+ ${olderCount} سجل أقدم (اضغط لعرض الكل)`;
+        olderBtn.classList.remove('hidden');
+      } else {
+        olderBtn.classList.add('hidden');
+      }
+    }
+
     setTxt('ins-total-days', `${dayCountsInRange.size} يوم`);
     setTxt('ins-total-streak', `${unifiedStreak} يوم`);
     setTxt('ins-total-records', String(grandTotal));
+    setTxt('ins-total-records-meta', rangeDays && olderCount > 0 ? `الكل: ${allTimeGrandTotal} سجل` : 'وقفات · إنجاز · شكر · بصيرة');
     setTxt('ins-active-platforms', `${activePlatformsCount} / ${reports.length}`);
+
+    document.querySelectorAll('[data-digest-tab]').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.digestTab === insightsDigestTab);
+    });
+    document.getElementById('ins-digest-panel-monthly')?.classList.toggle('hidden', insightsDigestTab !== 'monthly');
+    document.getElementById('ins-digest-panel-annual')?.classList.toggle('hidden', insightsDigestTab !== 'annual');
 
     renderFourAxisRadar(reports, daySignals, rangeDays);
     renderDeepCorrelationsAndGravity(reports, daySignals);
@@ -2320,6 +2489,10 @@
   }
 
   function handleBack(fromPopstate = false) {
+    if (pdfStudioOpen) {
+      closePdfStudio({ fromPopstate });
+      return true;
+    }
     if (backupCenterOpen) {
       closeBackupCenter({ fromPopstate });
       return true;
@@ -2368,11 +2541,32 @@
     return false;
   }
 
+  function compareSemver(a, b) {
+    const pa = String(a || '0.0.0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '0.0.0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+
   function loadStoredPluginsOnBoot() {
     const stored = Manasat.Storage.getInstalledPlugins();
     stored.forEach((rec) => {
       try {
         const plugin = evaluatePluginCode(rec.code);
+        const builtin = builtinRegistry.get(plugin.id);
+        if (builtin) {
+          const cmp = compareSemver(plugin.version, builtin.version);
+          const builtinHasNewerSignals = typeof builtin.getDailySignals === 'function' && typeof plugin.getDailySignals !== 'function';
+          if (cmp < 0 || builtinHasNewerSignals) {
+            // حارس الإصدارات الذكي: النسخة المدمجة أحدث أو أشمل في المرصد، فنعتمد المدمجة دون مساس بالبيانات!
+            console.info(`Auto-upgraded stale stored plugin ${plugin.id} (v${plugin.version} -> builtin v${builtin.version})`);
+            return;
+          }
+        }
         register(plugin, {
           origin: 'imported',
           filename: rec.filename,
@@ -2449,6 +2643,7 @@
     if (shelfOpen) closeShelf({ forNavigation: true });
     if (searchOpen) closeGlobalSearch({ forNavigation: true });
     if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
+    if (pdfStudioOpen) closePdfStudio({ forNavigation: true });
     if (backupCenterOpen) return;
     backupCenterOpen = true;
     backupCenterHasHistoryEntry = true;
@@ -2483,6 +2678,7 @@
       });
       if (go) {
         if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
+    if (pdfStudioOpen) closePdfStudio({ forNavigation: true });
         openSurface('settings');
       }
       return null;
@@ -2610,6 +2806,88 @@
     } catch (err) {
       Manasat.UI.toast(err.message || 'تعذّرت الاستعادة من GitHub.', 'danger', 4500);
       return null;
+    }
+  }
+
+  /* ========================================================================
+     10.6. استوديو تصدير التقارير PDF (احترافي ملوّن / بسيط • شامل / خلاصة / مخصّص)
+     ======================================================================== */
+  function renderPdfStudioUI() {
+    const visible = getVisiblePlatforms();
+    if (!Array.isArray(pdfStudioState.platforms)) {
+      pdfStudioState.platforms = visible.map((p) => p.id);
+    }
+    const selSet = new Set(pdfStudioState.platforms);
+
+    document.querySelectorAll('[data-pdfs-style]').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.pdfsStyle === pdfStudioState.style);
+    });
+    document.querySelectorAll('[data-pdfs-mode]').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.pdfsMode === pdfStudioState.mode);
+    });
+    document.querySelectorAll('[data-pdfs-range]').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.pdfsRange === pdfStudioState.range);
+    });
+
+    const customDrawer = document.getElementById('pdfs-custom-drawer');
+    if (customDrawer) {
+      customDrawer.classList.toggle('hidden', pdfStudioState.mode !== 'custom');
+    }
+
+    const chipsEl = document.getElementById('pdfs-platforms-chips');
+    if (chipsEl) {
+      chipsEl.innerHTML = visible
+        .map(
+          (p) =>
+            `<button type="button" class="choice-pill ${selSet.has(p.id) ? 'selected' : ''}" data-pdfs-plat="${escapeHTML(p.id)}">${escapeHTML(p.icon)} ${escapeHTML(p.name)}</button>`
+        )
+        .join('');
+    }
+
+    const liveEl = document.getElementById('pdfs-live-count');
+    if (liveEl) {
+      const rDays = pdfStudioState.range === 'all' ? null : Number(pdfStudioState.range);
+      const reps = collectAllPlatformTelemetry(rDays).filter((r) => selSet.has(r.id));
+      const totalItems = reps.reduce((s, r) => s + Number(r.totalCount || 0), 0);
+      liveEl.textContent = `${selSet.size} منصة • ${totalItems} سجل`;
+    }
+  }
+
+  function openPdfStudio(preset = {}) {
+    if (shelfOpen) closeShelf({ forNavigation: true });
+    if (searchOpen) closeGlobalSearch({ forNavigation: true });
+    if (tagExplorerOpen) closeTagExplorer({ forNavigation: true });
+    if (backupCenterOpen) closeBackupCenter({ forNavigation: true });
+
+    const visibleIds = getVisiblePlatforms().map((p) => p.id);
+    if (preset.range) pdfStudioState.range = String(preset.range);
+    if (preset.style) pdfStudioState.style = preset.style;
+    if (preset.mode) pdfStudioState.mode = preset.mode;
+    if (Array.isArray(preset.platforms) && preset.platforms.length > 0) {
+      pdfStudioState.platforms = preset.platforms;
+    } else if (preset.scope && preset.scope !== 'all') {
+      pdfStudioState.platforms = [preset.scope];
+    } else if (!Array.isArray(pdfStudioState.platforms) || pdfStudioState.platforms.length === 0) {
+      pdfStudioState.platforms = visibleIds;
+    }
+
+    if (!pdfStudioOpen) {
+      pdfStudioOpen = true;
+      pdfStudioHasHistoryEntry = true;
+      document.getElementById('pdf-studio-modal')?.classList.remove('hidden');
+      Manasat.UI?.pushShellHistory?.('pdf-studio');
+    }
+    renderPdfStudioUI();
+  }
+
+  function closePdfStudio(opts = {}) {
+    if (!pdfStudioOpen) return;
+    pdfStudioOpen = false;
+    document.getElementById('pdf-studio-modal')?.classList.add('hidden');
+    const hadHistory = pdfStudioHasHistoryEntry;
+    pdfStudioHasHistoryEntry = false;
+    if (hadHistory && !opts.fromPopstate && !opts.forNavigation) {
+      Manasat.UI?.popShellHistorySilent?.();
     }
   }
 
@@ -2882,12 +3160,85 @@
     });
 
     document.getElementById('shelf-full-pdf-btn')?.addEventListener('click', () => {
-      closeShelf();
-      Manasat.PdfExport.generateReport({ range: 'all', hideDetails: false, scope: 'all' });
+      openPdfStudio({ range: 'all' });
     });
 
     document.getElementById('ins-full-pdf-btn')?.addEventListener('click', () => {
-      Manasat.PdfExport.generateReport({ range: insightsRange || 'all', hideDetails: false, scope: 'all' });
+      openPdfStudio({ range: insightsRange || 'all' });
+    });
+
+    document.getElementById('ins-older-hint-btn')?.addEventListener('click', () => {
+      insightsRange = 'all';
+      renderInsightsView();
+    });
+
+    document.querySelectorAll('[data-digest-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        insightsDigestTab = btn.dataset.digestTab || 'monthly';
+        renderInsightsView();
+      });
+    });
+
+    // أحداث استوديو تصدير PDF
+    document.getElementById('pdfs-close-btn')?.addEventListener('click', () => closePdfStudio());
+    document.getElementById('pdfs-cancel-btn')?.addEventListener('click', () => closePdfStudio());
+    document.getElementById('pdf-studio-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'pdf-studio-modal') closePdfStudio();
+      const stBtn = e.target.closest('[data-pdfs-style]');
+      if (stBtn) {
+        pdfStudioState.style = stBtn.dataset.pdfsStyle;
+        renderPdfStudioUI();
+        return;
+      }
+      const mdBtn = e.target.closest('[data-pdfs-mode]');
+      if (mdBtn) {
+        pdfStudioState.mode = mdBtn.dataset.pdfsMode;
+        renderPdfStudioUI();
+        return;
+      }
+      const rgBtn = e.target.closest('[data-pdfs-range]');
+      if (rgBtn) {
+        pdfStudioState.range = rgBtn.dataset.pdfsRange;
+        renderPdfStudioUI();
+        return;
+      }
+      const plBtn = e.target.closest('[data-pdfs-plat]');
+      if (plBtn) {
+        const pid = plBtn.dataset.pdfsPlat;
+        const set = new Set(pdfStudioState.platforms || []);
+        if (set.has(pid)) {
+          if (set.size > 1) set.delete(pid);
+          else Manasat.UI.toast('يجب اختيار منصة واحدة على الأقل.', 'warning', 1800);
+        } else {
+          set.add(pid);
+        }
+        pdfStudioState.platforms = Array.from(set);
+        renderPdfStudioUI();
+      }
+    });
+
+    document.getElementById('pdfs-select-all-btn')?.addEventListener('click', () => {
+      pdfStudioState.platforms = getVisiblePlatforms().map((p) => p.id);
+      renderPdfStudioUI();
+    });
+
+    document.getElementById('pdfs-generate-btn')?.addEventListener('click', () => {
+      flushActiveDrafts();
+      const mode = pdfStudioState.mode;
+      const isCustom = mode === 'custom';
+      const opts = {
+        style: pdfStudioState.style,
+        mode,
+        range: pdfStudioState.range,
+        platforms: pdfStudioState.platforms,
+        includeStats: isCustom ? Boolean(document.getElementById('pdfs-opt-stats')?.checked) : true,
+        includeFullText: isCustom ? Boolean(document.getElementById('pdfs-opt-fulltext')?.checked) : (mode === 'full'),
+        includeTasksAndCovenants: isCustom ? Boolean(document.getElementById('pdfs-opt-tasks')?.checked) : true,
+        includeDailyLogs: isCustom ? Boolean(document.getElementById('pdfs-opt-logs')?.checked) : (mode === 'full'),
+        hideSensitive: isCustom ? Boolean(document.getElementById('pdfs-opt-hide-sens')?.checked) : false,
+      };
+      closePdfStudio();
+      Manasat.PdfExport.generateReport(opts);
     });
 
     const fileInput = document.getElementById('plugin-file-input');
@@ -3023,6 +3374,9 @@
     closeTagExplorer,
     openBackupCenter,
     closeBackupCenter,
+    openPdfStudio,
+    closePdfStudio,
+    getBalanceRadarSnapshot,
     openDayXRay,
     flushActiveDrafts,
     runForcedCloudSync,

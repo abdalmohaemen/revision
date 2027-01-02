@@ -276,7 +276,11 @@
       const range = document.getElementById('pdf-range-select')?.value || 'all';
       const scope = document.getElementById('pdf-scope-select')?.value || 'all';
       const hideDetails = Boolean(document.getElementById('setting-pdf-hide-details')?.checked);
-      Manasat.PdfExport.generateReport({ range, hideDetails, scope });
+      if (global.ManasatCore?.openPdfStudio) {
+        global.ManasatCore.openPdfStudio({ range, scope, mode: hideDetails ? 'summary' : 'full' });
+      } else {
+        Manasat.PdfExport.generateReport({ range, hideDetails, scope });
+      }
     });
 
     document.addEventListener('keydown', (ev) => {
@@ -327,8 +331,8 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || reloaded) return;
       try {
-        if (sessionStorage.getItem('murajaa_sw_reloaded_v125') === '1') return;
-        sessionStorage.setItem('murajaa_sw_reloaded_v125', '1');
+        if (sessionStorage.getItem('murajaa_sw_reloaded_v127') === '1') return;
+        sessionStorage.setItem('murajaa_sw_reloaded_v127', '1');
       } catch (_) {}
       reloaded = true;
       global.location.reload();
