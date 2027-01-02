@@ -9,7 +9,7 @@
   <meta name="description" content="منصة الذنوب — منصة شخصية خاصة عالية الخصوصية لمحاسبة النفس والتوبة والمتابعة العملية، تعمل محلياً بالكامل." />
   <title>مراجعة</title>
 
-  <link rel="manifest" href="./manifest.json?v=125" />
+  <link rel="manifest" href="./manifest.json?v=127" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231E5647'/%3E%3Cpath d='M32 14 C25 24 21 31 21 38 A11 11 0 0 0 43 38 C43 31 39 24 32 14 Z' fill='%23FAF8F3'/%3E%3Ccircle cx='32' cy='38' r='4' fill='%23D4AE6A'/%3E%3C/svg%3E" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,11 +17,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- أنماط معمارية مفصولة المسؤوليات -->
-  <link rel="stylesheet" href="./assets/css/tokens.css?v=125" />
-  <link rel="stylesheet" href="./assets/css/base.css?v=125" />
-  <link rel="stylesheet" href="./assets/css/animations.css?v=125" />
-  <link rel="stylesheet" href="./assets/css/components.css?v=125" />
-  <link rel="stylesheet" href="./assets/css/print.css?v=125" />
+  <link rel="stylesheet" href="./assets/css/tokens.css?v=127" />
+  <link rel="stylesheet" href="./assets/css/base.css?v=127" />
+  <link rel="stylesheet" href="./assets/css/animations.css?v=127" />
+  <link rel="stylesheet" href="./assets/css/components.css?v=127" />
+  <link rel="stylesheet" href="./assets/css/print.css?v=127" />
 </head>
 <body>
 
@@ -412,107 +412,65 @@
 
 
     <!-- السطح الموحّد 1: صفحة الرؤى الشاملة لكل المنصات (Insights) -->
-    <main id="view-shell-insights" class="container shell-surface-main hidden" aria-label="الرؤى الشاملة لكل المنصات">
-      <div class="stack">
-        <div class="card card-soft flex-between">
-          <div>
-            <h2 class="card-title">📊 الرؤى الشاملة (Insights)</h2>
-            <p class="card-subtitle">نظرة شمولية وترابط ذكي بين «منصة الذنوب» و«منصة الشكر» وأي منصة تستوردها</p>
+    <main id="view-shell-insights" class="container shell-surface-main hidden" aria-label="المرصد الشامل لكل المنصات">
+      <div class="stack" style="gap:1.1rem;">
+        <!-- شريط التحكم العلوي في المرصد -->
+        <div class="card ins-hero-bar">
+          <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;">
+            <div>
+              <div class="flex-row" style="gap:0.45rem;">
+                <h2 class="card-title" style="margin:0;">📊 مرصد الرؤى الشاملة</h2>
+                <span id="ins-range-badge" class="badge badge-neutral" style="font-family:var(--font-mono);">آخر 30 يوماً</span>
+              </div>
+              <p class="card-subtitle" style="margin:0.2rem 0 0;">قراءة موحّدة ودقيقة عبر: الذنوب · أهداف 2027 · الشكر · البصيرة وأي منصة تستوردها</p>
+            </div>
+            <button type="button" id="ins-full-pdf-btn" class="btn btn-sm btn-gold">📄 استوديو تصدير PDF</button>
           </div>
-          <div class="flex-row" style="gap:0.35rem;">
-            <button type="button" class="choice-pill" data-insights-range="7">7 أيام</button>
-            <button type="button" class="choice-pill selected" data-insights-range="30">30 يوماً</button>
-            <button type="button" class="choice-pill" data-insights-range="365">آخر سنة</button>
-            <button type="button" class="choice-pill" data-insights-range="all">الكل</button>
-            <button type="button" id="ins-full-pdf-btn" class="btn btn-sm btn-gold">📄 PDF شامل لكل المنصات</button>
+          <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-top:0.75rem;padding-top:0.7rem;border-top:1px solid var(--border-subtle);">
+            <div class="flex-row" style="gap:0.35rem;">
+              <button type="button" class="choice-pill" data-insights-range="7">7 أيام</button>
+              <button type="button" class="choice-pill selected" data-insights-range="30">30 يوماً</button>
+              <button type="button" class="choice-pill" data-insights-range="365">آخر سنة</button>
+              <button type="button" class="choice-pill" data-insights-range="all">الكل</button>
+            </div>
+            <button type="button" id="ins-older-hint-btn" class="ins-older-hint hidden"></button>
           </div>
         </div>
 
+        <!-- 4 مؤشرات Bento مصقولة -->
         <div class="grid grid-4">
           <div class="card stat-card stat-accent-emerald">
-            <span class="stat-label">أيام الحضور الروحي</span>
+            <span class="stat-label">أيام الحضور</span>
             <span id="ins-total-days" class="stat-value">0 يوم</span>
-            <span class="stat-meta">عبر جميع المنصات</span>
+            <span class="stat-meta">ضمن النطاق المختار</span>
           </div>
           <div class="card stat-card stat-accent-gold">
-            <span class="stat-label">سلسلة الحضور المتواصل</span>
+            <span class="stat-label">سلسلة التفاعل</span>
             <span id="ins-total-streak" class="stat-value">0 يوم</span>
-            <span class="stat-meta">تفاعل يومي متتابع</span>
+            <span class="stat-meta">متواصل عبر كل المنصات</span>
           </div>
           <div class="card stat-card stat-accent-success">
-            <span class="stat-label">إجمالي التفاعلات</span>
+            <span class="stat-label">إجمالي السجلات</span>
             <span id="ins-total-records" class="stat-value">0</span>
-            <span class="stat-meta">وقفات ونعم ومواقف</span>
+            <span class="stat-meta" id="ins-total-records-meta">وقفات · إنجاز · شكر · بصيرة</span>
           </div>
           <div class="card stat-card stat-accent-info">
             <span class="stat-label">المنصات النشطة</span>
-            <span id="ins-active-platforms" class="stat-value">0 / 2</span>
-            <span class="stat-meta">من إجمالي المثبّت</span>
+            <span id="ins-active-platforms" class="stat-value">0 / 4</span>
+            <span class="stat-meta">ضمن النطاق الحالي</span>
           </div>
         </div>
 
-        <!-- رادار التوازن الرباعي (رسم عنكبوتي أوفلاين عبر المنصات الأربع) -->
+        <!-- رادار التوازن الرباعي المطوّر -->
         <div class="card">
-          <div class="card-header" style="margin-bottom:0.75rem;">
+          <div class="card-header" style="margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem;">
             <div>
               <h3 class="card-title">🕸️ رادار التوازن الرباعي</h3>
-              <p class="card-subtitle">نظرة شاملة من أعلى على: الإنجاز، الثبات، الامتنان، والبصيرة — اضغط أي محور لفتح منصته</p>
+              <p class="card-subtitle">قياس حيّ لـ: الإنجاز، النقاء، الامتنان، والبصيرة — اضغط أي محور لفتح منصته</p>
             </div>
+            <span id="ins-overall-balance-badge" class="badge badge-repented" style="font-family:var(--font-mono);">التوازن العام: 0 / 100</span>
           </div>
           <div id="ins-radar-body"></div>
-        </div>
-
-        <!-- ملخص الشهر الهجري التلقائي مع أزرار التنقل بين الأشهر السابقة + تصدير PDF -->
-        <div class="card" style="border-inline-start:4px solid var(--accent-gold);">
-          <div class="card-header" style="margin-bottom:0.75rem;flex-wrap:wrap;">
-            <div>
-              <h3 id="ins-hijri-digest-title" class="card-title">🌙 ملخص الشهر الهجري</h3>
-              <p class="card-subtitle">تصفّح الأشهر الهجرية السابقة وقارنها بالشهر الذي قبلها</p>
-            </div>
-            <div class="flex-row" style="gap:0.45rem;">
-              <div class="period-stepper" aria-label="التنقل بين الأشهر الهجرية">
-                <button type="button" id="ins-month-prev-btn" class="period-step-btn" title="الشهر السابق" aria-label="الشهر الهجري السابق">▶</button>
-                <span id="ins-month-step-label" class="period-step-label">الشهر الحالي</span>
-                <button type="button" id="ins-month-next-btn" class="period-step-btn" title="الشهر التالي" aria-label="الشهر الهجري التالي" disabled>◀</button>
-              </div>
-              <button type="button" id="ins-digest-pdf-btn" class="btn btn-sm btn-gold">📄 PDF الشهر</button>
-            </div>
-          </div>
-          <div id="ins-hijri-digest-body"></div>
-        </div>
-
-        <!-- الملخص السنوي الشامل (هجري / ميلادي — 12 شهراً + PDF سنوي) -->
-        <div class="card" style="border-inline-start:4px solid var(--accent-primary);">
-          <div class="card-header" style="margin-bottom:0.75rem;flex-wrap:wrap;">
-            <div>
-              <h3 id="ins-annual-digest-title" class="card-title">📅 الملخص السنوي</h3>
-              <p class="card-subtitle">حصاد 12 شهراً عبر جميع منصاتك بالتقويم الهجري أو الميلادي</p>
-            </div>
-            <div class="flex-row" style="gap:0.45rem;">
-              <div class="flex-row" style="gap:0.25rem;">
-                <button type="button" class="choice-pill selected" data-annual-cal="hijri">هجري</button>
-                <button type="button" class="choice-pill" data-annual-cal="gregorian">ميلادي</button>
-              </div>
-              <div class="period-stepper" aria-label="التنقل بين السنوات">
-                <button type="button" id="ins-year-prev-btn" class="period-step-btn" title="السنة السابقة" aria-label="السنة السابقة">▶</button>
-                <span id="ins-year-step-label" class="period-step-label">السنة الحالية</span>
-                <button type="button" id="ins-year-next-btn" class="period-step-btn" title="السنة التالية" aria-label="السنة التالية" disabled>◀</button>
-              </div>
-              <button type="button" id="ins-annual-pdf-btn" class="btn btn-sm btn-primary">📄 PDF السنوي</button>
-            </div>
-          </div>
-          <div id="ins-annual-digest-body"></div>
-        </div>
-
-        <!-- بوصلة التوازن الروحي -->
-        <div class="card">
-          <div class="card-header" style="margin-bottom:0.75rem;">
-            <div>
-              <h3 class="card-title">🧭 بوصلة التوازن الروحي</h3>
-              <p class="card-subtitle">توازن القلب بين المحاسبة والامتنان والشكر</p>
-            </div>
-          </div>
-          <div id="ins-balance-box"></div>
         </div>
 
         <!-- خريطة الحضور الموحدة (28 يوماً أو سنة كاملة 365 يوماً) -->
@@ -520,7 +478,7 @@
           <div class="card-header" style="margin-bottom:0.75rem;flex-wrap:wrap;">
             <div>
               <h3 class="card-title">🗓️ خريطة الحضور الموحّدة</h3>
-              <p id="ins-heatmap-summary" class="card-subtitle">كثافة حضورك اليومي عبر كل المنصات أو منصة محددة</p>
+              <p id="ins-heatmap-summary" class="card-subtitle">اضغط أي يوم لفتح «تشريح اليوم 360°» عبر كل المنصات</p>
             </div>
             <div class="flex-row" style="gap:0.3rem;">
               <button type="button" class="choice-pill selected" data-hm-mode="28">28 يوماً</button>
@@ -532,18 +490,79 @@
           <div id="ins-heatmap-annual-wrap" class="hidden"></div>
         </div>
 
+        <!-- بطاقة الموجز الدوري الموحّدة (تبويب داخلي: الشهري الهجري / السنوي) -->
+        <div class="card" style="border-inline-start:4px solid var(--accent-gold);">
+          <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;margin-bottom:0.85rem;padding-bottom:0.7rem;border-bottom:1px solid var(--border-subtle);">
+            <div>
+              <h3 class="card-title" style="margin:0;">📅 الموجز الدوري الشامل</h3>
+              <p class="card-subtitle" style="margin:0.15rem 0 0;">ملخص شهري هجري مقارن + حصاد سنوي كامل بـ 12 شهراً</p>
+            </div>
+            <div class="segment-group" style="max-width:260px;">
+              <button type="button" class="segment-btn selected" data-digest-tab="monthly">🌙 الشهري الهجري</button>
+              <button type="button" class="segment-btn" data-digest-tab="annual">📅 السنوي</button>
+            </div>
+          </div>
+
+          <!-- لوحة الشهر الهجري -->
+          <div id="ins-digest-panel-monthly">
+            <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+              <strong id="ins-hijri-digest-title" class="text-sm">🌙 ملخص الشهر الهجري</strong>
+              <div class="flex-row" style="gap:0.45rem;">
+                <div class="period-stepper" aria-label="التنقل بين الأشهر الهجرية">
+                  <button type="button" id="ins-month-prev-btn" class="period-step-btn" title="الشهر السابق" aria-label="الشهر الهجري السابق">▶</button>
+                  <span id="ins-month-step-label" class="period-step-label">الشهر الحالي</span>
+                  <button type="button" id="ins-month-next-btn" class="period-step-btn" title="الشهر التالي" aria-label="الشهر الهجري التالي" disabled>◀</button>
+                </div>
+                <button type="button" id="ins-digest-pdf-btn" class="btn btn-sm btn-gold">📄 PDF الشهر</button>
+              </div>
+            </div>
+            <div id="ins-hijri-digest-body"></div>
+          </div>
+
+          <!-- لوحة الحصاد السنوي -->
+          <div id="ins-digest-panel-annual" class="hidden">
+            <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+              <strong id="ins-annual-digest-title" class="text-sm">📅 الملخص السنوي</strong>
+              <div class="flex-row" style="gap:0.45rem;">
+                <div class="flex-row" style="gap:0.25rem;">
+                  <button type="button" class="choice-pill selected" data-annual-cal="hijri">هجري</button>
+                  <button type="button" class="choice-pill" data-annual-cal="gregorian">ميلادي</button>
+                </div>
+                <div class="period-stepper" aria-label="التنقل بين السنوات">
+                  <button type="button" id="ins-year-prev-btn" class="period-step-btn" title="السنة السابقة" aria-label="السنة السابقة">▶</button>
+                  <span id="ins-year-step-label" class="period-step-label">السنة الحالية</span>
+                  <button type="button" id="ins-year-next-btn" class="period-step-btn" title="السنة التالية" aria-label="السنة التالية" disabled>◀</button>
+                </div>
+                <button type="button" id="ins-annual-pdf-btn" class="btn btn-sm btn-primary">📄 PDF السنوي</button>
+              </div>
+            </div>
+            <div id="ins-annual-digest-body"></div>
+          </div>
+        </div>
+
+        <!-- بوصلة توزيع التفاعل -->
+        <div class="card">
+          <div class="card-header" style="margin-bottom:0.75rem;">
+            <div>
+              <h3 class="card-title">⚖️ توزيع التفاعل بين المنصات</h3>
+              <p class="card-subtitle">نسبة حضورك الفعلي بين الإنجاز والمحاسبة والشكر والبصيرة</p>
+            </div>
+          </div>
+          <div id="ins-balance-box"></div>
+        </div>
+
         <!-- محرك الارتباط الذكي -->
         <div class="card">
           <div class="card-header" style="margin-bottom:0.75rem;">
             <div>
               <h3 class="card-title">💡 بصائر وارتباطات بين المنصات</h3>
-              <p class="card-subtitle">تحليل محلي يربط أثر الشكر والامتنان بثباتك ومحاسبتك</p>
+              <p class="card-subtitle">تحليل محلي يربط وقتك المُثمر والضائع بثباتك وامتنانك وبصيرتك</p>
             </div>
           </div>
           <div id="ins-correlations-list" class="stack"></div>
         </div>
 
-        <!-- جاذبية الهاشتاجات الموحّدة عبر كل المنصات (وسوم ذهبية مقابل وسوم استنزاف) -->
+        <!-- جاذبية الهاشتاجات الموحّدة -->
         <div class="card">
           <div class="card-header" style="margin-bottom:0.75rem;">
             <div>
@@ -654,6 +673,91 @@
         </div>
         <div id="tag-explorer-chips" class="flex-row" style="max-height:94px;overflow-y:auto;"></div>
         <div id="tag-explorer-results" class="gsearch-results"></div>
+      </div>
+    </div>
+
+    <!-- نافذة استوديو تصدير الـ PDF الاحترافي والبسيط -->
+    <div id="pdf-studio-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="استوديو تصدير التقارير PDF">
+      <div class="gsearch-card bc-card">
+        <div class="flex-between" style="padding-bottom:0.65rem;border-bottom:1px solid var(--border-subtle);">
+          <div style="min-width:0;">
+            <div class="flex-row" style="gap:0.45rem;">
+              <h3 style="margin:0;font-size:var(--text-base);font-weight:800;">📄 استوديو تصدير PDF</h3>
+              <span id="pdfs-live-count" class="badge badge-repented" style="font-family:var(--font-mono);">شامل</span>
+            </div>
+            <div class="text-xs text-muted">صدّر كل كلمة كتبتها بالحرف أو خلاصة ذكية — بتصميم احترافي ملوّن أو بسيط هادئ</div>
+          </div>
+          <button type="button" id="pdfs-close-btn" class="btn btn-icon" aria-label="إغلاق">✕</button>
+        </div>
+
+        <div class="bc-scroll-body">
+          <!-- 1. أسلوب التصميم -->
+          <div class="bc-section">
+            <div class="text-xs text-muted" style="font-weight:700;margin-bottom:0.45rem;">1. أسلوب التصميم والإخراج</div>
+            <div class="pdfs-style-grid">
+              <button type="button" class="pdfs-style-card selected" data-pdfs-style="pro">
+                <strong>🎨 احترافي ملوّن</strong>
+                <small>إحصائيات ورادار مرسوم وهوية لونية لكل منصة</small>
+              </button>
+              <button type="button" class="pdfs-style-card" data-pdfs-style="minimal">
+                <strong>📄 بسيط وهادئ</strong>
+                <small>أبيض ورمادي نقي وموفّر للحبر ومريح للقراءة</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. مستوى التفصيل -->
+          <div class="bc-section">
+            <div class="text-xs text-muted" style="font-weight:700;margin-bottom:0.45rem;">2. مستوى التفصيل والمحتوى</div>
+            <div class="pdfs-mode-list">
+              <button type="button" class="pdfs-mode-card selected" data-pdfs-mode="full">
+                <strong>📖 شامل بالحرف (تفاصيل التفاصيل)</strong>
+                <small>كل كلمة كتبتها في كل المنصات: الخطط، الأهداف الفرعية بملاحظاتها، التجارب كاملة، المواقف، الوقفات، الجلسات، والإحصائيات</small>
+              </button>
+              <button type="button" class="pdfs-mode-card" data-pdfs-mode="summary">
+                <strong>⚡ خلاصة تنفيذية ذكية</strong>
+                <small>الإحصائيات والرادار + دستور القواعد وخلاصة التجارب + خريطة الأهداف وأبرز مواقف الشكر والعهود</small>
+              </button>
+              <button type="button" class="pdfs-mode-card" data-pdfs-mode="custom">
+                <strong>🎛️ مخصّص (تحكّم دقيق بالأقسام)</strong>
+                <small>اختر بنفسك ما يدخل التقرير وما يُستثنى</small>
+              </button>
+            </div>
+
+            <div id="pdfs-custom-drawer" class="pdfs-custom-drawer hidden">
+              <label class="pdfs-check-row"><input type="checkbox" id="pdfs-opt-stats" checked /> <span>📊 الإحصائيات والرادار الرباعي في البداية</span></label>
+              <label class="pdfs-check-row"><input type="checkbox" id="pdfs-opt-fulltext" checked /> <span>📝 النصوص الكاملة وتفاصيل التفاصيل بالحرف</span></label>
+              <label class="pdfs-check-row"><input type="checkbox" id="pdfs-opt-tasks" checked /> <span>☑️ الأهداف الفرعية، المهام، العهود، والكبسولات</span></label>
+              <label class="pdfs-check-row"><input type="checkbox" id="pdfs-opt-logs" checked /> <span>📓 سجل اليوميات ونبضات الشكر وجلسات المحاسبة</span></label>
+              <label class="pdfs-check-row"><input type="checkbox" id="pdfs-opt-hide-sens" /> <span>🔒 إخفاء التفاصيل الحساسة (الذنوب والملاحظات الخاصة)</span></label>
+            </div>
+          </div>
+
+          <!-- 3. المنصات المشمولة -->
+          <div class="bc-section">
+            <div class="flex-between" style="margin-bottom:0.45rem;">
+              <span class="text-xs text-muted" style="font-weight:700;">3. المنصات المشمولة في التقرير</span>
+              <button type="button" id="pdfs-select-all-btn" class="btn btn-sm btn-ghost" style="min-height:24px;padding:0.1rem 0.45rem;">تحديد الكل</button>
+            </div>
+            <div id="pdfs-platforms-chips" class="choice-grid"></div>
+          </div>
+
+          <!-- 4. النطاق الزمني -->
+          <div class="bc-section">
+            <div class="text-xs text-muted" style="font-weight:700;margin-bottom:0.45rem;">4. النطاق الزمني</div>
+            <div class="choice-grid">
+              <button type="button" class="choice-pill selected" data-pdfs-range="all">كامل السجل (الكل)</button>
+              <button type="button" class="choice-pill" data-pdfs-range="30">آخر 30 يوماً</button>
+              <button type="button" class="choice-pill" data-pdfs-range="7">آخر 7 أيام</button>
+              <button type="button" class="choice-pill" data-pdfs-range="365">آخر سنة</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex-row" style="gap:0.5rem;padding-top:0.5rem;border-top:1px solid var(--border-subtle);">
+          <button type="button" id="pdfs-cancel-btn" class="btn btn-secondary" style="flex:0.35;">إلغاء</button>
+          <button type="button" id="pdfs-generate-btn" class="btn btn-primary" style="flex:1;">📄 إنشاء وطباعة التقرير الآن</button>
+        </div>
       </div>
     </div>
 
@@ -784,23 +888,23 @@
   <div id="print-report-root" aria-hidden="true"></div>
 
   <!-- تحميل الوحدات بالترتيب المعماري -->
-  <script defer src="./assets/js/config.js?v=125"></script>
-  <script defer src="./assets/js/crypto.js?v=125"></script>
-  <script defer src="./assets/js/storage.js?v=125"></script>
-  <script defer src="./assets/js/auth.js?v=125"></script>
-  <script defer src="./assets/js/spiritualData.js?v=125"></script>
-  <script defer src="./assets/js/hashtags.js?v=125"></script>
-  <script defer src="./assets/js/sessionTimer.js?v=125"></script>
-  <script defer src="./assets/js/analytics.js?v=125"></script>
-  <script defer src="./assets/js/githubSync.js?v=125"></script>
-  <script defer src="./assets/js/pdfExport.js?v=125"></script>
-  <script defer src="./assets/js/ui.js?v=125"></script>
-  <script defer src="./assets/js/platformKernel.js?v=125"></script>
-  <script defer src="./platforms/dhunub.platform.js?v=125"></script>
-  <script defer src="./platforms/shukr.platform.js?v=125"></script>
-  <script defer src="./platforms/basira.platform.js?v=125"></script>
-  <script defer src="./platforms/goals2027.platform.js?v=125"></script>
-  <script defer src="./assets/js/app.js?v=125"></script>
+  <script defer src="./assets/js/config.js?v=127"></script>
+  <script defer src="./assets/js/crypto.js?v=127"></script>
+  <script defer src="./assets/js/storage.js?v=127"></script>
+  <script defer src="./assets/js/auth.js?v=127"></script>
+  <script defer src="./assets/js/spiritualData.js?v=127"></script>
+  <script defer src="./assets/js/hashtags.js?v=127"></script>
+  <script defer src="./assets/js/sessionTimer.js?v=127"></script>
+  <script defer src="./assets/js/analytics.js?v=127"></script>
+  <script defer src="./assets/js/githubSync.js?v=127"></script>
+  <script defer src="./assets/js/pdfExport.js?v=127"></script>
+  <script defer src="./assets/js/ui.js?v=127"></script>
+  <script defer src="./assets/js/platformKernel.js?v=127"></script>
+  <script defer src="./platforms/dhunub.platform.js?v=127"></script>
+  <script defer src="./platforms/shukr.platform.js?v=127"></script>
+  <script defer src="./platforms/basira.platform.js?v=127"></script>
+  <script defer src="./platforms/goals2027.platform.js?v=127"></script>
+  <script defer src="./assets/js/app.js?v=127"></script>
 
   <script>
     (function () {

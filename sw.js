@@ -3,8 +3,8 @@
  * - Network-First لجميع ملفات التطبيق على نفس النطاق (منع تداخل النسخ القديمة مع الجديدة نهائياً)
  * - Cache-First لخطوط Google Fonts الخارجية مع عمل أوفلاين 100%
  */
-const CACHE_NAME = 'murajaa-shell-v125';
-const V = '125';
+const CACHE_NAME = 'murajaa-shell-v127';
+const V = '127';
 const CORE_ASSETS = [
   './',
   './index.html',
