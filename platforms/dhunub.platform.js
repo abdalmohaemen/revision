@@ -2068,7 +2068,7 @@
     name: 'منصة الذنوب',
     subtitle: 'محاسبة النفس والتوبة والمتابعة العملية',
     icon: '🌿',
-    version: '1.0.0',
+    version: '1.1.0',
     accent: '#1E5647',
     accentHover: '#164236',
     accentDark: '#4DA88D',
@@ -2114,10 +2114,18 @@
         if (!map[ymd]) map[ymd] = { frictionCount: 0, hashtags: [], timeline: [] };
         return map[ymd];
       };
+      const pickYMD = (evDate, crDate) => {
+        const evYMD = evDate ? toLocalYMD(M.SessionTimer.parseDateSafe(evDate)) : '';
+        const crYMD = crDate ? toLocalYMD(M.SessionTimer.parseDateSafe(crDate)) : '';
+        if (evYMD && evYMD >= fromYMD && evYMD <= toYMD) return evYMD;
+        if (crYMD && crYMD >= fromYMD && crYMD <= toYMD) return crYMD;
+        return '';
+      };
+
       M.Storage.getEntries().forEach((e) => {
         const dt = M.SessionTimer.parseDateSafe(e.occurredAt || e.createdAt);
-        const ymd = toLocalYMD(dt);
-        if (!ymd || ymd < fromYMD || ymd > toYMD) return;
+        const ymd = pickYMD(e.occurredAt, e.createdAt);
+        if (!ymd) return;
         const slot = ensure(ymd);
         slot.frictionCount += 1;
         (e.hashtags || []).forEach((t) => slot.hashtags.push({ tag: t, kind: 'friction' }));
@@ -2127,6 +2135,22 @@
           kindLabel: M.Analytics.getCategoryLabel(e.category),
           title: e.title,
           snippet: (e.details || e.remedyNotes || '').slice(0, 95),
+          timeLabel: M.SessionTimer.formatTime(dt),
+          sortKey: dt.toISOString(),
+        });
+      });
+
+      M.Storage.getSessions().forEach((s) => {
+        const dt = M.SessionTimer.parseDateSafe(s.date || s.createdAt);
+        const ymd = toLocalYMD(dt);
+        if (!ymd || ymd < fromYMD || ymd > toYMD) return;
+        const slot = ensure(ymd);
+        slot.timeline.push({
+          type: 'session',
+          id: s.id || ymd,
+          kindLabel: 'جلسة محاسبة',
+          title: `جلسة محاسبة (${Math.max(1, Math.round(Number(s.durationSec || 60) / 60))} د)`,
+          snippet: (s.note || '').slice(0, 90),
           timeLabel: M.SessionTimer.formatTime(dt),
           sortKey: dt.toISOString(),
         });
@@ -2195,10 +2219,10 @@
       };
     },
 
-    getPdfSection(_core, rangeDays, hideDetails) {
+    getPdfSection(_core, rangeDays, hideDetails, opts = {}) {
       const M = global.Manasat;
       const range = rangeDays ? String(rangeDays) : 'all';
-      return M.PdfExport?.buildDhunubSection ? M.PdfExport.buildDhunubSection(range, hideDetails) : '';
+      return M.PdfExport?.buildDhunubSection ? M.PdfExport.buildDhunubSection(range, hideDetails, opts) : '';
     },
 
     flushBeforeSync() {

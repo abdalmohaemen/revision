@@ -1,5 +1,5 @@
 /**
- * goals2027.platform.js — «منصة أهداف 2027» (v1.5.0)
+ * goals2027.platform.js — «منصة أهداف 2027» (v1.7.0)
  * - واجهة فائقة النظافة: الأهداف في أعلى الشاشة مباشرةً + السؤال اليومي التفاعلي + «☑️ مهمات اليوم»
  * - إدخال يدوي سريع للوقت (بلا أي مؤقتات/جلسات تركيز مشتّتة)
  * - أهداف فرعية احترافية داخل كل هدف رئيسي بمدى زمني حتى 60 ساعة مع محرر كامل وشريط تقدم لكل هدف فرعي
@@ -51,6 +51,7 @@
     { min: 30, label: '30 د' },
     { min: 45, label: '45 د' },
     { min: 60, label: '1 س' },
+    { min: 90, label: '1.5 س' },
     { min: 120, label: '2 س' },
     { min: 180, label: '3 س' },
   ];
@@ -69,6 +70,7 @@
 
   const DEFAULT_DATA = {
     dailyTargetMinutes: 90,
+    soundEnabled: true,
     goals: [],
     logs: [],
     todayTasks: [],
@@ -159,6 +161,7 @@
     const sh = raw.savedHashtags && typeof raw.savedHashtags === 'object' ? raw.savedHashtags : {};
     return {
       dailyTargetMinutes: Number(raw.dailyTargetMinutes || 90),
+      soundEnabled: raw.soundEnabled !== false,
       goals: Array.isArray(raw.goals) ? raw.goals : [],
       logs: Array.isArray(raw.logs) ? raw.logs : [],
       todayTasks: Array.isArray(raw.todayTasks) ? raw.todayTasks : [],
@@ -212,12 +215,21 @@
     const totalEstMinutes = tasks.reduce((sum, t) => sum + Number(t.estMinutes || 0), 0);
 
     let progress = 0;
+    const targetMin = Number(goal.targetHours || 0) * 60;
     if (goal.status === 'completed') {
       progress = 100;
     } else if (tasks.length > 0) {
-      progress = Math.round((doneTasks / tasks.length) * 100);
-    } else if (Number(goal.targetHours || 0) > 0) {
-      progress = Math.min(100, Math.round((loggedMinutes / (Number(goal.targetHours) * 60)) * 100));
+      if (doneTasks === tasks.length) {
+        if (targetMin > 0 && loggedMinutes < targetMin) {
+          progress = Math.min(99, Math.max(1, Math.round((loggedMinutes / targetMin) * 100)));
+        } else {
+          progress = 99;
+        }
+      } else {
+        progress = Math.round((doneTasks / tasks.length) * 100);
+      }
+    } else if (targetMin > 0) {
+      progress = Math.min(99, Math.round((loggedMinutes / targetMin) * 100));
     }
 
     const lastWorkLog = [...goalLogs].sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
@@ -310,7 +322,614 @@
   let _editingTodayTaskId = null;
   let _subgoalQuickMetaOpen = false;
 
-  // حالة بطاقة «أنجزت إيه النهاردة؟» التفاعلية
+  // حالة نافذة «+ تسجيل» السريعة للعمل والإنجاز (Quick Work Sheet)
+  let _qwOpen = false;
+  let _qwMode = 'goal'; // 'goal' | 'free'
+  let _qwGoalId = '';
+  let _qwTaskId = '';
+  let _qwHours = 0;
+  let _qwMins = 30;
+  let _qwFreeTitle = '';
+  let _qwNote = '';
+  let _qwTags = [];
+  let _qwMarkDone = false;
+
+  // ========================================================================
+  // محرّك الصوتيات الاحترافي (Web Audio API — Studio Warm Harmonics) والاحتفالات
+  // ========================================================================
+  let _audioCtx = null;
+  let _fxRafId = null;
+  let _miniBannerTimer = null;
+
+  function getAudioCtx() {
+    if (_data && _data.soundEnabled === false) return null;
+    try {
+      const AC = root.AudioContext || root.webkitAudioContext;
+      if (!AC) return null;
+      if (!_audioCtx) _audioCtx = new AC();
+      if (_audioCtx.state === 'suspended') _audioCtx.resume().catch(() => {});
+      return _audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playStudioTone(ctx, freq, startOffset, duration, peakGain = 0.12, type = 'sine', filterFreq = 3200) {
+    const t0 = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const oscHarm = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    const harmGain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    oscHarm.type = 'triangle';
+    oscHarm.frequency.setValueAtTime(freq * 2, t0);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(filterFreq, t0);
+
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(peakGain, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+    harmGain.gain.setValueAtTime(0.0001, t0);
+    harmGain.gain.linearRampToValueAtTime(peakGain * 0.18, t0 + 0.01);
+    harmGain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration * 0.65);
+
+    osc.connect(filter);
+    oscHarm.connect(harmGain);
+    harmGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(t0);
+    oscHarm.start(t0);
+    osc.stop(t0 + duration + 0.03);
+    oscHarm.stop(t0 + duration + 0.03);
+  }
+
+  function playSoundTick() {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    playStudioTone(ctx, 680, 0, 0.09, 0.08, 'sine', 2600);
+    playStudioTone(ctx, 920, 0.03, 0.11, 0.06, 'sine', 3000);
+  }
+
+  function playSoundSoftSave() {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    playStudioTone(ctx, 587.33, 0, 0.18, 0.08, 'sine', 2400);
+    playStudioTone(ctx, 880.0, 0.07, 0.24, 0.07, 'sine', 2800);
+  }
+
+  function playSoundSmallCelebration() {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    // Warm ascending Cmaj9 kalimba/chime arpeggio
+    const notes = [
+      { f: 523.25, t: 0.0, d: 0.36, g: 0.11 },   // C5
+      { f: 659.25, t: 0.075, d: 0.38, g: 0.11 }, // E5
+      { f: 783.99, t: 0.15, d: 0.44, g: 0.12 },  // G5
+      { f: 1046.5, t: 0.23, d: 0.62, g: 0.13 },  // C6 sparkle
+    ];
+    notes.forEach((n) => playStudioTone(ctx, n.f, n.t, n.d, n.g, 'sine', 3400));
+  }
+
+  function playSoundBigCelebration() {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    // Cinematic warm pad foundation (C4 + G4 + E5)
+    playStudioTone(ctx, 261.63, 0.0, 1.85, 0.07, 'triangle', 1400);
+    playStudioTone(ctx, 392.0, 0.04, 1.8, 0.06, 'triangle', 1600);
+    // Ascending triumphant bell fanfare
+    const fanfare = [
+      { f: 523.25, t: 0.0, d: 0.42, g: 0.12 },   // C5
+      { f: 659.25, t: 0.09, d: 0.42, g: 0.12 },  // E5
+      { f: 783.99, t: 0.18, d: 0.46, g: 0.13 },  // G5
+      { f: 987.77, t: 0.28, d: 0.5, g: 0.12 },   // B5
+      { f: 1046.5, t: 0.38, d: 0.9, g: 0.15 },   // C6
+      { f: 1318.5, t: 0.52, d: 0.95, g: 0.11 },  // E6
+      { f: 1567.98, t: 0.64, d: 1.25, g: 0.10 }, // G6 shimmer
+    ];
+    fanfare.forEach((n) => playStudioTone(ctx, n.f, n.t, n.d, n.g, 'sine', 4200));
+  }
+
+  function clearFxVisuals() {
+    if (_fxRafId) {
+      cancelAnimationFrame(_fxRafId);
+      _fxRafId = null;
+    }
+    clearTimeout(_miniBannerTimer);
+    document.getElementById('g27-fx-canvas')?.remove();
+    document.getElementById('g27-mini-celebrate')?.remove();
+    document.getElementById('g27-big-celebrate-overlay')?.remove();
+  }
+
+  function launchConfetti(mode = 'small') {
+    try {
+      if (_fxRafId) {
+        cancelAnimationFrame(_fxRafId);
+        _fxRafId = null;
+      }
+      document.getElementById('g27-fx-canvas')?.remove();
+
+      const canvas = document.createElement('canvas');
+      canvas.id = 'g27-fx-canvas';
+      canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;';
+      document.body.appendChild(canvas);
+
+      const dpr = Math.min(2, root.devicePixelRatio || 1);
+      const W = root.innerWidth || 390;
+      const H = root.innerHeight || 800;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        canvas.remove();
+        return;
+      }
+      ctx.scale(dpr, dpr);
+
+      const palette = mode === 'big'
+        ? ['#0F6B7A', '#4DC4D6', '#D4AE6A', '#F3D28B', '#3BA37C', '#FAF9F7']
+        : ['#0F6B7A', '#4DC4D6', '#D4AE6A', '#3BA37C'];
+
+      const particles = [];
+      if (mode === 'small') {
+        const count = 34;
+        for (let i = 0; i < count; i++) {
+          const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.35;
+          const speed = 5.2 + Math.random() * 6.5;
+          particles.push({
+            x: W * 0.5 + (Math.random() - 0.5) * 60,
+            y: H * 0.72,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 2.2,
+            w: 5 + Math.random() * 5,
+            h: 3 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.22,
+            color: palette[i % palette.length],
+            shape: i % 3 === 0 ? 'circle' : 'rect',
+            alpha: 1,
+            gravity: 0.24,
+            drag: 0.985,
+          });
+        }
+      } else {
+        // Dual bottom cannons + gentle top golden rain
+        for (let side = 0; side < 2; side++) {
+          const originX = side === 0 ? W * 0.12 : W * 0.88;
+          for (let i = 0; i < 48; i++) {
+            const baseAngle = side === 0 ? -Math.PI / 3 : (-2 * Math.PI) / 3;
+            const angle = baseAngle + (Math.random() - 0.5) * 0.85;
+            const speed = 8.5 + Math.random() * 9.5;
+            particles.push({
+              x: originX,
+              y: H * 0.88,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 2.5,
+              w: 6 + Math.random() * 6,
+              h: 4 + Math.random() * 5,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 0.25,
+              color: palette[i % palette.length],
+              shape: i % 4 === 0 ? 'circle' : 'rect',
+              alpha: 1,
+              gravity: 0.22,
+              drag: 0.988,
+            });
+          }
+        }
+        for (let i = 0; i < 36; i++) {
+          particles.push({
+            x: Math.random() * W,
+            y: -15 - Math.random() * 140,
+            vx: (Math.random() - 0.5) * 2.2,
+            vy: 2.2 + Math.random() * 3.4,
+            w: 6 + Math.random() * 5,
+            h: 4 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.18,
+            color: palette[i % palette.length],
+            shape: i % 2 === 0 ? 'circle' : 'rect',
+            alpha: 1,
+            gravity: 0.05,
+            drag: 0.995,
+          });
+        }
+      }
+
+      const startTime = performance.now();
+      const maxDuration = mode === 'big' ? 3300 : 1650;
+
+      const tick = (now) => {
+        const elapsed = now - startTime;
+        ctx.clearRect(0, 0, W, H);
+        let alive = false;
+        const fadeStart = maxDuration * 0.58;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.vx *= p.drag;
+          p.vy = p.vy * p.drag + p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          if (elapsed > fadeStart) {
+            p.alpha = Math.max(0, 1 - (elapsed - fadeStart) / (maxDuration - fadeStart));
+          }
+          if (p.alpha > 0.01 && p.y < H + 40) {
+            alive = true;
+            ctx.save();
+            ctx.globalAlpha = p.alpha;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            if (p.shape === 'circle') {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.w * 0.42, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            }
+            ctx.restore();
+          }
+        }
+
+        if (alive && elapsed < maxDuration) {
+          _fxRafId = requestAnimationFrame(tick);
+        } else {
+          _fxRafId = null;
+          canvas.remove();
+        }
+      };
+
+      _fxRafId = requestAnimationFrame(tick);
+    } catch (_) {}
+  }
+
+  function triggerSmallCelebration(title, subtitle = '') {
+    playSoundSmallCelebration();
+    _core?.ui?.haptic?.(22);
+    launchConfetti('small');
+
+    document.getElementById('g27-mini-celebrate')?.remove();
+    clearTimeout(_miniBannerTimer);
+
+    const esc = _core.ui.escapeHTML;
+    const el = document.createElement('div');
+    el.id = 'g27-mini-celebrate';
+    el.className = 'g27-mini-celebrate';
+    el.innerHTML = `
+      <span class="g27-mc-icon" aria-hidden="true">✦</span>
+      <div class="g27-mc-body">
+        <strong>${esc(title)}</strong>
+        ${subtitle ? `<span>${esc(subtitle)}</span>` : ''}
+      </div>
+    `;
+    document.body.appendChild(el);
+    _miniBannerTimer = setTimeout(() => {
+      el.classList.add('is-leaving');
+      setTimeout(() => el.remove(), 260);
+    }, 2500);
+  }
+
+  function triggerBigCelebration(goal, stats) {
+    playSoundBigCelebration();
+    try {
+      if (navigator.vibrate) navigator.vibrate([26, 45, 38]);
+    } catch (_) {}
+    launchConfetti('big');
+
+    document.getElementById('g27-big-celebrate-overlay')?.remove();
+    const esc = _core.ui.escapeHTML;
+    const canShukr = Boolean(_core.intents?.canHandle?.('shukr', 'add-story'));
+
+    const overlay = document.createElement('div');
+    overlay.id = 'g27-big-celebrate-overlay';
+    overlay.className = 'g27-big-cel-backdrop';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `
+      <div class="g27-big-cel-card">
+        <div class="g27-big-cel-glow" aria-hidden="true"></div>
+        <div class="g27-big-cel-emblem" aria-hidden="true">🏆</div>
+        <div class="g27-big-cel-kicker">إنجاز سنوي مكتمل · ${TARGET_YEAR}</div>
+        <h2 class="g27-big-cel-title">${esc(goal.title)}</h2>
+        <div class="g27-big-cel-stats">
+          <span class="g27-big-cel-stat">⏱️ ${formatMinutes(stats.loggedMinutes)}</span>
+          <span class="g27-big-cel-stat">✓ ${stats.doneTasks}/${stats.tasksCount} هدف فرعي</span>
+          <span class="g27-big-cel-stat">100%</span>
+        </div>
+        <p class="g27-big-cel-msg">مبارك لك هذا الثبات والإنجاز — خطوة عظيمة في مسار عام ${TARGET_YEAR}.</p>
+        <div class="g27-big-cel-actions">
+          ${canShukr ? '<button type="button" id="g27-big-cel-shukr" class="btn btn-gold" style="width:100%;">✨ تقييد الفضل في منصة الشكر</button>' : ''}
+          <button type="button" id="g27-big-cel-close" class="btn btn-primary" style="width:100%;">الحمد لله — متابعة</button>
+        </div>
+      </div>
+    `;
+
+    const closeBig = () => overlay.remove();
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay || ev.target.closest('#g27-big-cel-close')) {
+        closeBig();
+      } else if (ev.target.closest('#g27-big-cel-shukr')) {
+        closeBig();
+        _core.intents.send('shukr', 'add-story', {
+          title: `توفيق الله في إتمام هدف ${TARGET_YEAR}: ${goal.title}`,
+          body: `بحمد الله أتممت هذا الهدف بالكامل بعد ${formatMinutes(stats.loggedMinutes)} من العمل المركّز وإنجاز ${stats.doneTasks} أهداف فرعية.`,
+          category: 'tawfiq',
+          hashtags: ['أهداف 2027', getPillarObj(goal.pillar).label],
+          sourceRef: { platformId: 'goals2027', type: 'goal', id: goal.id, label: goal.title },
+        });
+      }
+    });
+
+    document.body.appendChild(overlay);
+  }
+
+  /* ========================================================================
+     إتمام الهدف الفرعي: إضافة وقته للهدف الرئيسي + احتفال صغير + سؤال قبل إنهاء الهدف السنوي
+     ======================================================================== */
+  async function finalizeSubgoalCompletion(goal, task, { skipAutoCredit = false } = {}) {
+    if (!goal || !task) return;
+    const now = new Date().toISOString();
+    const todayYMD = _core.time.toLocalYMD();
+    let creditedMin = 0;
+
+    if (!skipAutoCredit && Number(task.estMinutes || 0) > 0) {
+      const alreadyLogged = computeTaskMinutes(goal.id, task.id, _data.logs);
+      const delta = Math.max(0, Number(task.estMinutes) - alreadyLogged);
+      if (delta > 0) {
+        const autoLogId = _core.id('l27');
+        _data.logs.unshift({
+          id: autoLogId,
+          date: todayYMD,
+          kind: 'work',
+          goalId: goal.id,
+          taskId: task.id,
+          freeTitle: '',
+          minutes: delta,
+          wasteCategory: '',
+          hashtags: [],
+          note: `إتمام الهدف الفرعي: ${task.text}`,
+          autoFromTask: true,
+          createdAt: now,
+        });
+        task.autoLogId = autoLogId;
+        creditedMin = delta;
+      }
+    }
+
+    goal.updatedAt = now;
+    await _core.storage.save(_data);
+    render();
+
+    if (!skipAutoCredit) {
+      triggerSmallCelebration(
+        'أتممت هدفاً فرعياً!',
+        creditedMin > 0
+          ? `+${formatMinutes(creditedMin)} أُضيفت لـ «${goal.title}»`
+          : task.text
+      );
+    }
+
+    // إذا كان هذا آخر هدف فرعي غير مكتمل ولم ينتهِ الهدف الرئيسي بعد -> نسأل المستخدم ولا ننهيه تلقائياً!
+    const allTasks = Array.isArray(goal.tasks) ? goal.tasks : [];
+    const allDone = allTasks.length > 0 && allTasks.every((t) => t.done);
+    if (allDone && goal.status !== 'completed') {
+      setTimeout(async () => {
+        const stNow = computeGoalStats(goal, _data.logs);
+        const choice = await _core.ui.choiceModal({
+          title: `أتممت آخر هدف فرعي في «${goal.title}»!`,
+          message: `الوقت المستثمر حتى الآن: ${formatMinutes(stNow.loggedMinutes)}${goal.targetHours ? ` من ${goal.targetHours} س` : ''}.\nهل حابب تنهي الهدف الرئيسي الآن أم لسه مستمر عليه؟`,
+          choices: [
+            { value: 'finish', label: '🏆 نعم، إنهاء الهدف الرئيسي الآن', variant: 'btn-primary' },
+            { value: 'keep', label: 'لا، لسه مكمل عليه', variant: 'btn-secondary' },
+          ],
+        });
+        if (choice === 'finish') {
+          goal.status = 'completed';
+          goal.updatedAt = new Date().toISOString();
+          await _core.storage.save(_data);
+          render();
+          triggerBigCelebration(goal, computeGoalStats(goal, _data.logs));
+        }
+      }, 480);
+    }
+  }
+
+  async function revertSubgoalCompletion(goal, task) {
+    if (!goal || !task) return;
+    if (task.autoLogId) {
+      _data.logs = _data.logs.filter((l) => l.id !== task.autoLogId);
+      delete task.autoLogId;
+    }
+    goal.updatedAt = new Date().toISOString();
+    await _core.storage.save(_data);
+    render();
+  }
+
+  /* ========================================================================
+     نافذة «+ تسجيل» السريعة للعمل والإنجاز (Quick Work Bottom-Sheet)
+     ======================================================================== */
+  function openQuickWorkSheet(preset = {}) {
+    const activeGoals = _data.goals.filter((g) => g.status === 'active');
+    _qwOpen = true;
+    _qwMode = preset.mode || (activeGoals.length > 0 ? 'goal' : 'free');
+    _qwGoalId = preset.goalId || (activeGoals[0]?.id || '');
+    _qwTaskId = preset.taskId || '';
+    const initMin = Number(preset.minutes || 30);
+    const hm = splitHoursMinutes(initMin);
+    _qwHours = hm.hours;
+    _qwMins = hm.minutes;
+    _qwFreeTitle = preset.freeTitle || '';
+    _qwNote = preset.note || '';
+    _qwTags = [];
+    _qwMarkDone = false;
+    render();
+    if (_qwMode === 'free') {
+      setTimeout(() => _host?.querySelector('#g27-qw-free-title')?.focus(), 50);
+    }
+  }
+
+  function closeQuickWorkSheet() {
+    _qwOpen = false;
+    render();
+  }
+
+  function patchQuickWorkTimeDOM() {
+    if (!_host) return;
+    const total = combineHoursMinutes(_qwHours, _qwMins, MAX_LOG_HOURS);
+    const hInp = _host.querySelector('#g27-qw-hours');
+    const mInp = _host.querySelector('#g27-qw-mins');
+    if (hInp && document.activeElement !== hInp) hInp.value = String(_qwHours);
+    if (mInp && document.activeElement !== mInp) mInp.value = String(_qwMins);
+    _host.querySelectorAll('[data-qw-dur]').forEach((b) => {
+      b.classList.toggle('selected', Number(b.dataset.qwDur) === total);
+    });
+  }
+
+  function patchQuickWorkSubgoalsDOM() {
+    if (!_host) return;
+    const esc = _core.ui.escapeHTML;
+    const wrap = _host.querySelector('#g27-qw-subgoals-wrap');
+    const markWrap = _host.querySelector('#g27-qw-markdone-wrap');
+    const goal = _data.goals.find((g) => g.id === _qwGoalId);
+    const openTasks = goal && Array.isArray(goal.tasks) ? goal.tasks.filter((t) => !t.done) : [];
+
+    if (wrap) {
+      if (openTasks.length === 0) {
+        wrap.classList.add('hidden');
+        _qwTaskId = '';
+      } else {
+        wrap.classList.remove('hidden');
+        const sel = _host.querySelector('#g27-qw-task-select');
+        if (sel) {
+          sel.innerHTML =
+            '<option value="">عمل عام على الهدف الرئيسي (اختياري)</option>' +
+            openTasks
+              .map(
+                (t) =>
+                  `<option value="${esc(t.id)}" ${_qwTaskId === t.id ? 'selected' : ''}>○ ${esc(t.text)}${t.estMinutes ? ` (${formatMinutes(t.estMinutes)})` : ''}</option>`
+              )
+              .join('');
+        }
+      }
+    }
+    if (markWrap) {
+      markWrap.classList.toggle('hidden', !_qwTaskId);
+    }
+  }
+
+  function renderQuickWorkSheetHTML() {
+    if (!_qwOpen) return '';
+    const esc = _core.ui.escapeHTML;
+    const activeGoals = _data.goals.filter((g) => g.status === 'active');
+    if (_qwMode === 'goal' && activeGoals.length > 0 && !activeGoals.some((g) => g.id === _qwGoalId)) {
+      _qwGoalId = activeGoals[0].id;
+      _qwTaskId = '';
+    }
+    const totalMin = combineHoursMinutes(_qwHours, _qwMins, MAX_LOG_HOURS);
+    const sugs = getSuggestedTagsForKind(_core, _data, 'work', _qwTags);
+    const soundOn = _data.soundEnabled !== false;
+
+    return `
+      <div id="g27-qw-backdrop" class="g27-qw-backdrop" role="dialog" aria-modal="true" aria-label="تسجيل وقت عمل وإنجاز">
+        <form id="g27-qw-form" class="g27-qw-sheet">
+          <div class="g27-qw-handle" aria-hidden="true"></div>
+          <div class="g27-panel-head" style="margin-bottom:0.85rem;">
+            <div>
+              <h3 class="g27-sec-title-lg" style="font-size:var(--text-base);">تسجيل عمل وإنجاز اليوم</h3>
+              <span class="text-xs text-muted">يُضاف فوراً لوقت العمل اليومي وجلسات الشغل</span>
+            </div>
+            <div class="flex-row" style="gap:0.25rem;">
+              <button type="button" id="g27-sound-toggle-btn" class="g27-icon-act" title="${soundOn ? 'إيقاف أصوات الاحتفال' : 'تفعيل أصوات الاحتفال'}">${soundOn ? '🔊' : '🔇'}</button>
+              <button type="button" id="g27-qw-close" class="g27-icon-act" aria-label="إغلاق">✕</button>
+            </div>
+          </div>
+
+          <div class="g27-qw-scroll">
+            <!-- 1. المدة الزمنية (ضغطة سريعة أو ساعات ودقائق) -->
+            <div class="field">
+              <label class="text-xs">المدة الزمنية</label>
+              <div class="choice-grid" style="margin-bottom:0.45rem;">
+                ${DURATION_PRESETS.map((p) => `<button type="button" class="choice-pill ${totalMin === p.min ? 'selected' : ''}" data-qw-dur="${p.min}">${p.label}</button>`).join('')}
+              </div>
+              <div class="g27-qw-time-row">
+                <div class="g27-qw-time-box">
+                  <input type="number" id="g27-qw-hours" class="g27-qw-num-input g27-mono" min="0" max="${MAX_LOG_HOURS}" value="${Number(_qwHours)}" />
+                  <span class="text-xs text-muted">ساعة</span>
+                </div>
+                <span class="text-muted g27-mono">:</span>
+                <div class="g27-qw-time-box">
+                  <input type="number" id="g27-qw-mins" class="g27-qw-num-input g27-mono" min="0" max="59" value="${Number(_qwMins)}" />
+                  <span class="text-xs text-muted">دقيقة</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. اشتغلت على إيه؟ (من الأهداف الرئيسية/الفرعية أو كتابة حرة) -->
+            <div class="field">
+              <div class="flex-between" style="margin-bottom:0.35rem;">
+                <label class="text-xs" style="margin:0;">اشتغلت على إيه؟</label>
+                <div class="g27-seg-inline">
+                  <button type="button" class="g27-seg-pill ${_qwMode === 'goal' ? 'active' : ''}" data-qw-mode="goal">من أهدافي</button>
+                  <button type="button" class="g27-seg-pill ${_qwMode === 'free' ? 'active' : ''}" data-qw-mode="free">كتابة حرة</button>
+                </div>
+              </div>
+
+              ${
+                _qwMode === 'goal'
+                  ? activeGoals.length > 0
+                    ? `<div class="choice-grid">
+                         ${activeGoals.map((g) => `<button type="button" class="choice-pill ${_qwGoalId === g.id ? 'selected' : ''}" data-qw-goal="${esc(g.id)}">${esc(g.title)}</button>`).join('')}
+                       </div>
+                       <div id="g27-qw-subgoals-wrap" class="field hidden" style="margin-top:0.5rem;">
+                         <label for="g27-qw-task-select" class="text-xs">الهدف الفرعي (اختياري)</label>
+                         <select id="g27-qw-task-select" class="select" style="min-height:38px;padding:0.35rem 0.65rem;font-size:var(--text-xs);"></select>
+                       </div>
+                       <div id="g27-qw-markdone-wrap" class="toggle-row hidden" style="padding:0.2rem 0 0;">
+                         <span class="text-xs" style="font-weight:600;color:var(--status-success);">✓ تحديد هذا الهدف الفرعي كمكتمل أيضاً</span>
+                         <label class="switch">
+                           <input type="checkbox" id="g27-qw-markdone" ${_qwMarkDone ? 'checked' : ''} />
+                           <span class="switch-slider"></span>
+                         </label>
+                       </div>`
+                    : `<div class="g27-why-note">لا توجد أهداف نشطة بعد — يمكنك التسجيل بالكتابة الحرة أو إضافة هدف جديد.</div>`
+                  : `<input type="text" id="g27-qw-free-title" class="input" value="${esc(_qwFreeTitle)}" placeholder="اكتب بحرية ما اشتغلت عليه (مثال: مذاكرة درس، قراءة، مشروع)..." autocomplete="off" />`
+              }
+            </div>
+
+            <!-- 3. ملاحظة وهاشتاجات (اختياري) -->
+            <div class="field">
+              <input type="text" id="g27-qw-note" class="input" style="min-height:40px;" value="${esc(_qwNote)}" placeholder="ملاحظة مختصرة عن الجلسة (اختياري)..." autocomplete="off" />
+            </div>
+
+            <div class="field">
+              <div class="tag-input-box" style="min-height:38px;padding:0.28rem 0.52rem;">
+                <div id="qw-tags-chips" class="flex-row">${_qwTags.map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-qw-rm-tag="${i}">×</button></span>`).join('')}</div>
+                <input type="text" id="qw-tag-input" placeholder="#هاشتاج اختياري (Enter)..." autocomplete="off" />
+              </div>
+              <div id="qw-tags-sug" class="flex-row" style="gap:0.28rem;margin-top:0.25rem;">
+                ${sugs.slice(0, 6).map((s) => `<button type="button" class="g27-tag-sug" data-qw-pick-tag="${esc(s)}">+ #${esc(s)}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex-row" style="margin-top:0.85rem;gap:0.5rem;">
+            <button type="button" id="g27-qw-cancel" class="btn btn-secondary" style="flex:0.35;">إلغاء</button>
+            <button type="submit" class="btn btn-primary" style="flex:1;">✓ تسجيل الإنجاز</button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
+    // حالة بطاقة «أنجزت إيه النهاردة؟» التفاعلية
   let _checkinDisplay = 'minimized'; // 'open' | 'minimized'
   let _checkinStep = 'ask'; // 'ask' | 'work' | 'waste' | 'other' | 'done'
   let _ciGoalId = '';
@@ -384,14 +1003,7 @@
         : {
             icon: '+',
             label: 'تسجيل',
-            onClick: () => {
-              if (_activeTab !== 'today') _activeTab = 'today';
-              _checkinDisplay = 'open';
-              _checkinStep = 'ask';
-              _ciTags = [];
-              render();
-              setTimeout(() => _host?.querySelector('#g27-checkin-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 40);
-            },
+            onClick: () => openQuickWorkSheet(),
           }
     );
   }
@@ -709,11 +1321,24 @@
       });
     }
 
+    const savedTask = _subgoalDraft.taskId
+      ? g.tasks.find((t) => t.id === _subgoalDraft.taskId)
+      : g.tasks[g.tasks.length - 1];
+    const becameDone = Boolean(done && (!_subgoalDraft.taskId || !_subgoalDraft.done));
+    const becameUndone = Boolean(!done && _subgoalDraft.taskId && _subgoalDraft.done);
+
     g.updatedAt = now;
     await _core.storage.save(_data);
-    _core.ui.haptic(18);
     closeSubgoalEditor();
-    _core.ui.toast('✓ تم حفظ الهدف الفرعي بنجاح.', 'success', 2200);
+
+    if (becameDone && savedTask) {
+      await finalizeSubgoalCompletion(g, savedTask);
+    } else if (becameUndone && savedTask) {
+      await revertSubgoalCompletion(g, savedTask);
+    } else {
+      _core.ui.haptic(18);
+      _core.ui.toast('✓ تم حفظ الهدف الفرعي بنجاح.', 'success', 2200);
+    }
   }
 
   /* ---- محرر اليوميات المسجّلة بالفعل (Edit Any Diary Entry) ---- */
@@ -728,8 +1353,9 @@
       returnTo,
       date: log.date || _core.time.toLocalYMD(),
       kind: log.kind || 'work',
-      goalId: log.goalId || (_data.goals[0]?.id || ''),
+      goalId: log.goalId || '',
       taskId: log.taskId || '',
+      freeTitle: log.freeTitle || '',
       hours: Math.min(MAX_LOG_HOURS, hm.hours),
       minutes: hm.minutes,
       wasteCategory: log.wasteCategory || WASTE_PRESETS[0],
@@ -772,6 +1398,7 @@
     const q = (s) => _host.querySelector(s);
     if (q('#g27-le-date') && q('#g27-le-date').value) _logEditDraft.date = q('#g27-le-date').value;
     if (q('#g27-le-goal')) _logEditDraft.goalId = q('#g27-le-goal').value;
+    if (q('#g27-le-free-title')) _logEditDraft.freeTitle = q('#g27-le-free-title').value;
     if (q('#g27-le-task')) _logEditDraft.taskId = q('#g27-le-task').value;
     if (q('#g27-le-hours')) _logEditDraft.hours = Math.max(0, Math.min(MAX_LOG_HOURS, Number(q('#g27-le-hours').value || 0)));
     if (q('#g27-le-mins')) _logEditDraft.minutes = Math.max(0, Math.min(59, Number(q('#g27-le-mins').value || 0)));
@@ -801,8 +1428,8 @@
         ? 0
         : Math.max(1, combineHoursMinutes(_logEditDraft.hours, _logEditDraft.minutes, MAX_LOG_HOURS));
 
-    if (_logEditDraft.kind === 'work' && !_data.goals.some((g) => g.id === _logEditDraft.goalId)) {
-      _core.ui.toast('اختر هدفاً مرتبطاً بهذا العمل.', 'warning');
+    if (_logEditDraft.kind === 'work' && !_logEditDraft.goalId && !String(_logEditDraft.freeTitle || '').trim() && !_logEditDraft.note.trim()) {
+      _core.ui.toast('اختر هدفاً أو اكتب عنوان العمل الحر أولاً.', 'warning');
       return;
     }
 
@@ -816,7 +1443,8 @@
       date: _logEditDraft.date || _core.time.toLocalYMD(),
       kind: _logEditDraft.kind,
       goalId: _logEditDraft.kind === 'work' ? _logEditDraft.goalId : '',
-      taskId: _logEditDraft.kind === 'work' ? _logEditDraft.taskId : '',
+      taskId: _logEditDraft.kind === 'work' && _logEditDraft.goalId ? _logEditDraft.taskId : '',
+      freeTitle: _logEditDraft.kind === 'work' && !_logEditDraft.goalId ? String(_logEditDraft.freeTitle || '').trim() : '',
       minutes: totalMinutes,
       wasteCategory: _logEditDraft.kind === 'waste' ? (_logEditDraft.wasteCategory || 'وقت ضائع') : '',
       hashtags: finalTags,
@@ -843,10 +1471,14 @@
     const progBar = _host.querySelector('#g27-detail-prog-fill');
     const taskCountEl = _host.querySelector('#g27-detail-tasks-badge');
 
+    const timeEl = _host.querySelector('#g27-detail-time-text');
     if (listEl) listEl.innerHTML = buildGoalTasksHTML(goal);
     if (progTxt) progTxt.textContent = `${stats.progress}%`;
     if (progBar) progBar.style.width = `${stats.progress}%`;
     if (taskCountEl) taskCountEl.textContent = `${stats.doneTasks}/${stats.tasksCount}`;
+    if (timeEl) {
+      timeEl.innerHTML = `${formatMinutes(stats.loggedMinutes)}${goal.targetHours ? ` <span class="g27-hero-time-sub">/ ${goal.targetHours} س</span>` : ''}`;
+    }
   }
 
   function patchTodayTasksCardOnly() {
@@ -946,30 +1578,7 @@
     }
   }
 
-  function patchCheckinGoalTasksOnly() {
-    if (!_host) return;
-    const esc = _core.ui.escapeHTML;
-    const goal = _data.goals.find((g) => g.id === _ciGoalId);
-    const wrap = _host.querySelector('#g27-ci-tasks-wrap');
-    const markRow = _host.querySelector('#g27-ci-markdone-wrap');
-    if (!wrap) return;
-    const openTasks = goal && Array.isArray(goal.tasks) ? goal.tasks.filter((t) => !t.done) : [];
-    if (openTasks.length === 0) {
-      wrap.classList.add('hidden');
-      _ciTaskId = '';
-    } else {
-      wrap.classList.remove('hidden');
-      const sel = _host.querySelector('#g27-ci-task-select');
-      if (sel) {
-        sel.innerHTML =
-          '<option value="">عمل عام على الهدف (اختياري)</option>' +
-          openTasks.map((t) => `<option value="${esc(t.id)}" ${_ciTaskId === t.id ? 'selected' : ''}>○ ${esc(t.text)}</option>`).join('');
-      }
-    }
-    if (markRow) {
-      markRow.classList.toggle('hidden', !_ciTaskId);
-    }
-  }
+
 
   /* ========================================================================
      «☑️ مهمات اليوم» (Today's Tasks) — بديل مؤقت التركيز على شاشة اليوم
@@ -1187,7 +1796,7 @@
             </div>
             <div style="text-align:left;">
               <div class="g27-hero-kicker">الوقت المستثمر</div>
-              <div class="g27-hero-time g27-mono">${formatMinutes(st.loggedMinutes)}${goal.targetHours ? ` <span class="g27-hero-time-sub">/ ${goal.targetHours} س</span>` : ''}</div>
+              <div id="g27-detail-time-text" class="g27-hero-time g27-mono">${formatMinutes(st.loggedMinutes)}${goal.targetHours ? ` <span class="g27-hero-time-sub">/ ${goal.targetHours} س</span>` : ''}</div>
             </div>
           </div>
 
@@ -1454,8 +2063,9 @@
             d.kind === 'work'
               ? `<div class="grid grid-2">
                    <div class="field">
-                     <label for="g27-le-goal">الهدف</label>
+                     <label for="g27-le-goal">الهدف (أو عمل حر)</label>
                      <select id="g27-le-goal" class="select">
+                       <option value="" ${!d.goalId ? 'selected' : ''}>عمل حر (غير مرتبط بهدف)</option>
                        ${activeGoals.map((g) => `<option value="${esc(g.id)}" ${d.goalId === g.id ? 'selected' : ''}>${getPillarObj(g.pillar).icon} ${esc(g.title)}</option>`).join('')}
                      </select>
                    </div>
@@ -1463,7 +2073,8 @@
                      <label for="g27-le-task">الهدف الفرعي (اختياري)</label>
                      <select id="g27-le-task" class="select"></select>
                    </div>
-                 </div>`
+                 </div>
+                 ${!d.goalId ? `<div class="field"><label for="g27-le-free-title">عنوان العمل الحر</label><input type="text" id="g27-le-free-title" class="input" value="${esc(d.freeTitle || '')}" placeholder="مثال: مذاكرة درس، تنظيم..." /></div>` : ''}`
               : d.kind === 'waste'
               ? `<div class="field">
                    <label>سبب تضييع الوقت</label>
@@ -1607,9 +2218,8 @@
   /* ========================================================================
      المسجّل اليومي التفاعلي التلقائي: «أنجزت إيه النهاردة؟»
      ======================================================================== */
-  function renderInteractiveCheckinCard(todayStats, activeGoals) {
+  function renderInteractiveCheckinCard(todayStats) {
     const esc = _core.ui.escapeHTML;
-    const hasLoggedToday = todayStats.logs.length > 0;
     const isExpanded = _checkinDisplay === 'open';
 
     if (!isExpanded) {
@@ -1617,9 +2227,9 @@
         <button type="button" id="g27-ci-reopen-bar" class="g27-ci-collapsed-bar">
           <span class="g27-ci-collapsed-left">
             <span class="g27-ci-pulse-dot" aria-hidden="true"></span>
-            <span class="g27-ci-collapsed-title">${hasLoggedToday ? 'أنجزت حاجة تانية النهاردة؟' : 'أنجزت إيه النهاردة؟'}</span>
+            <span class="g27-ci-collapsed-title">إيه اللي حصل النهاردة؟</span>
           </span>
-          <span class="g27-ci-pill-cta">+ تسجيل سريع</span>
+          <span class="g27-ci-pill-cta">+ يومية / تشتّت</span>
         </button>`;
     }
 
@@ -1628,93 +2238,47 @@
     if (_checkinStep === 'ask') {
       stepContent = `
         <div class="g27-ci-options">
-          <button type="button" class="g27-ci-choice primary" data-g27-ci-branch="work">
-            <span class="g27-ci-dot primary"></span>
+          <button type="button" class="g27-ci-choice neutral" data-g27-ci-branch="other">
+            <span class="g27-ci-dot neutral"></span>
             <span>
-              <strong>اشتغلت على هدف من أهدافي</strong>
-              <small>تسجيل الهدف والمدة بضغطتين</small>
+              <strong>توثيق سريع لليوم (يوميات)</strong>
+              <small>سجّل ما حدث اليوم أو فكرة سريعة في يومياتك</small>
             </span>
           </button>
           <button type="button" class="g27-ci-choice warn" data-g27-ci-branch="waste">
             <span class="g27-ci-dot warn"></span>
             <span>
-              <strong>ما أنجزتش / ضيّعت وقت</strong>
-              <small>رصد صادق بالهاشتاج (#فيسبوك، #يوتيوب...)</small>
-            </span>
-          </button>
-          <button type="button" class="g27-ci-choice neutral" data-g27-ci-branch="other">
-            <span class="g27-ci-dot neutral"></span>
-            <span>
-              <strong>حاجة تانية / يوم راحة</strong>
-              <small>توثيق سريع في سطر واحد</small>
+              <strong>ضيّعت وقت على كذا</strong>
+              <small>رصد صادق للتشتّت بالهاشتاج (#فيسبوك، #يوتيوب...)</small>
             </span>
           </button>
         </div>`;
-    } else if (_checkinStep === 'work') {
-      if (activeGoals.length > 0 && !activeGoals.some((g) => g.id === _ciGoalId)) {
-        _ciGoalId = activeGoals[0].id;
-        _ciTaskId = '';
-      }
-      const sugs = getSuggestedTagsForKind(_core, _data, 'work', _ciTags);
-      stepContent =
-        activeGoals.length === 0
-          ? `<div class="stack" style="gap:0.6rem;">
-               <p class="text-sm text-secondary" style="margin:0;">أضف أول هدف لك في 2027 لتتمكن من اختياره هنا فوراً.</p>
-               <button type="button" class="btn btn-sm btn-primary" id="g27-ci-create-goal">+ إضافة أول هدف</button>
-             </div>`
-          : `<form id="g27-ci-work-form" class="stack" style="gap:0.65rem;">
-               <div class="field">
-                 <label class="text-xs">الهدف</label>
-                 <div class="choice-grid">
-                   ${activeGoals.map((g) => `<button type="button" class="choice-pill ${_ciGoalId === g.id ? 'selected' : ''}" data-g27-ci-goal="${esc(g.id)}">${esc(g.title)}</button>`).join('')}
-                 </div>
-               </div>
-
-               <div id="g27-ci-tasks-wrap" class="field hidden">
-                 <label for="g27-ci-task-select" class="text-xs">الهدف الفرعي (اختياري)</label>
-                 <select id="g27-ci-task-select" class="select" style="min-height:38px;padding:0.35rem 0.65rem;font-size:var(--text-xs);"></select>
-               </div>
-               <div id="g27-ci-markdone-wrap" class="toggle-row hidden" style="padding:0.2rem 0;">
-                 <span class="text-xs" style="font-weight:600;color:var(--status-success);">تحديد الهدف الفرعي كمكتمل أيضاً</span>
-                 <label class="switch">
-                   <input type="checkbox" id="g27-ci-markdone" ${_ciMarkDone ? 'checked' : ''} />
-                   <span class="switch-slider"></span>
-                 </label>
-               </div>
-
-               <div class="field">
-                 <label class="text-xs">المدة</label>
-                 <div class="flex-row" style="gap:0.32rem;">
-                   ${DURATION_PRESETS.map((p) => `<button type="button" class="choice-pill ${Number(_ciDuration) === p.min ? 'selected' : ''}" data-ci-dur="${p.min}">${p.label}</button>`).join('')}
-                   <input type="number" id="ci-custom-min" class="days-ago-input" min="1" max="960" value="${Number(_ciDuration)}" />
-                   <span class="text-xs text-muted">د</span>
-                 </div>
-               </div>
-
-               <div class="field">
-                 <label class="text-xs">هاشتاجات (اختياري)</label>
-                 <div class="tag-input-box" style="min-height:40px;padding:0.3rem 0.55rem;">
-                   <div id="ci-tags-chips" class="flex-row">${_ciTags.map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-ci-rm-tag="${i}">×</button></span>`).join('')}</div>
-                   <input type="text" id="ci-tag-input" placeholder="#أضف هاشتاج واضغط Enter..." autocomplete="off" />
-                 </div>
-                 <div id="ci-tags-sug" class="flex-row" style="gap:0.3rem;margin-top:0.25rem;">
-                   ${sugs.map((s) => `<button type="button" class="g27-tag-sug" data-ci-pick-tag="${esc(s)}">+ #${esc(s)}</button>`).join('')}
-                 </div>
-               </div>
-
-               <input type="text" id="g27-ci-note" class="input" style="min-height:40px;" placeholder="ملاحظة مختصرة (اختياري)..." autocomplete="off" />
-
-               <div class="flex-row">
-                 <button type="button" class="btn btn-sm btn-secondary" data-g27-ci-branch="ask">رجوع</button>
-                 <button type="submit" class="btn btn-sm btn-primary" style="flex:1;">حفظ الإنجاز</button>
-               </div>
-             </form>`;
+    } else if (_checkinStep === 'other') {
+      const sugs = getSuggestedTagsForKind(_core, _data, 'note', _ciTags);
+      stepContent = `
+        <form id="g27-ci-other-form" class="stack" style="gap:0.65rem;">
+          <textarea id="g27-ci-note" class="textarea" style="min-height:76px;" placeholder="إيه اللي حصل النهاردة؟ اكتب توثيقاً سريعاً ليومك..."></textarea>
+          <div class="field">
+            <label class="text-xs">هاشتاجات (اختياري)</label>
+            <div class="tag-input-box" style="min-height:40px;padding:0.3rem 0.55rem;">
+              <div id="ci-tags-chips" class="flex-row">${_ciTags.map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-ci-rm-tag="${i}">×</button></span>`).join('')}</div>
+              <input type="text" id="ci-tag-input" placeholder="#أضف هاشتاج واضغط Enter..." autocomplete="off" />
+            </div>
+            <div id="ci-tags-sug" class="flex-row" style="gap:0.3rem;margin-top:0.25rem;">
+              ${sugs.map((s) => `<button type="button" class="g27-tag-sug" data-ci-pick-tag="${esc(s)}">+ #${esc(s)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="flex-row">
+            <button type="button" class="btn btn-sm btn-secondary" data-g27-ci-branch="ask">رجوع</button>
+            <button type="submit" class="btn btn-sm btn-primary" style="flex:1;">حفظ في اليوميات</button>
+          </div>
+        </form>`;
     } else if (_checkinStep === 'waste') {
       const sugs = getSuggestedTagsForKind(_core, _data, 'waste', _ciTags);
       stepContent = `
         <form id="g27-ci-waste-form" class="stack" style="gap:0.65rem;">
           <div class="field">
-            <label class="text-xs">راح الوقت في إيه؟</label>
+            <label class="text-xs">ضيّعت الوقت على إيه؟</label>
             <div class="choice-grid">
               ${WASTE_PRESETS.map((w) => `<button type="button" class="choice-pill ${_ciWasteCat === w ? 'selected' : ''}" data-g27-ci-waste="${esc(w)}">${esc(w)}</button>`).join('')}
             </div>
@@ -1748,32 +2312,12 @@
             <button type="submit" class="btn btn-sm btn-danger" style="flex:1;">تسجيل</button>
           </div>
         </form>`;
-    } else if (_checkinStep === 'other') {
-      const sugs = getSuggestedTagsForKind(_core, _data, 'note', _ciTags);
-      stepContent = `
-        <form id="g27-ci-other-form" class="stack" style="gap:0.65rem;">
-          <input type="text" id="g27-ci-note" class="input" placeholder="عملت إيه النهاردة؟ (سطر واحد يكفي)..." autocomplete="off" />
-          <div class="field">
-            <label class="text-xs">هاشتاجات (اختياري)</label>
-            <div class="tag-input-box" style="min-height:40px;padding:0.3rem 0.55rem;">
-              <div id="ci-tags-chips" class="flex-row">${_ciTags.map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-ci-rm-tag="${i}">×</button></span>`).join('')}</div>
-              <input type="text" id="ci-tag-input" placeholder="#أضف هاشتاج واضغط Enter..." autocomplete="off" />
-            </div>
-            <div id="ci-tags-sug" class="flex-row" style="gap:0.3rem;margin-top:0.25rem;">
-              ${sugs.map((s) => `<button type="button" class="g27-tag-sug" data-ci-pick-tag="${esc(s)}">+ #${esc(s)}</button>`).join('')}
-            </div>
-          </div>
-          <div class="flex-row">
-            <button type="button" class="btn btn-sm btn-secondary" data-g27-ci-branch="ask">رجوع</button>
-            <button type="submit" class="btn btn-sm btn-primary" style="flex:1;">حفظ في يومياتي</button>
-          </div>
-        </form>`;
     } else if (_checkinStep === 'done') {
       stepContent = `
         <div class="flex-between" style="gap:0.6rem;">
-          <span class="text-sm" style="color:var(--status-success);font-weight:700;">✓ ${esc(_ciLastSummary || 'تم التسجيل في يومياتك')}</span>
+          <span class="text-sm" style="color:var(--status-success);font-weight:700;">✓ ${esc(_ciLastSummary || 'تم التوثيق في يومياتك')}</span>
           <div class="flex-row" style="gap:0.35rem;">
-            <button type="button" class="btn btn-sm btn-primary" data-g27-ci-branch="ask">+ حاجة تانية</button>
+            <button type="button" class="btn btn-sm btn-primary" data-g27-ci-branch="ask">+ توثيق آخر</button>
             <button type="button" id="g27-ci-minimize" class="btn btn-sm btn-secondary">تمام</button>
           </div>
         </div>`;
@@ -1782,7 +2326,7 @@
     return `
       <section id="g27-checkin-card" class="g27-panel g27-checkin-card">
         <div class="g27-panel-head" style="margin-bottom:0.65rem;">
-          <h3 class="g27-sec-title">أنجزت إيه النهاردة؟</h3>
+          <h3 class="g27-sec-title">إيه اللي حصل النهاردة؟</h3>
           <button type="button" id="g27-ci-minimize" class="g27-icon-act" aria-label="إغلاق">✕</button>
         </div>
         ${stepContent}
@@ -1833,7 +2377,7 @@
         ${renderTodayTasksCard(todayYMD, activeGoals)}
 
         <!-- 3. التسجيل اليومي السريع -->
-        ${renderInteractiveCheckinCard(daySt, activeGoals)}
+        ${renderInteractiveCheckinCard(daySt)}
 
         <!-- 4. بطاقة تقدّم السنة 2027 وتقدّم الأهداف (بطاقة تنفيذية فاخرة بالحجم الكامل في آخر الصفحة) -->
         <section class="g27-panel g27-year-card">
@@ -1843,7 +2387,8 @@
               <h3 class="g27-sec-title-lg" style="font-size:var(--text-base);">تقدّم عام ${TARGET_YEAR}</h3>
               <span class="text-xs text-muted g27-mono">باقي ${yr.daysLeft} يوم من أصل ${yr.totalDays}</span>
             </div>
-            <div class="flex-row" style="gap:0.38rem;">
+            <div class="flex-row" style="gap:0.35rem;">
+              <button type="button" data-g27-toggle-sound class="g27-icon-act" title="${_data.soundEnabled !== false ? 'أصوات الاحتفال مفعّلة (اضغط للكتم)' : 'الأصوات مكتومة (اضغط للتفعيل)'}">${_data.soundEnabled !== false ? '🔊' : '🔇'}</button>
               <span class="g27-soft-badge gold g27-mono">سلسلة ${streak} يوم</span>
               <span class="g27-soft-badge accent g27-mono">${daySt.score} نقطة</span>
             </div>
@@ -2138,7 +2683,7 @@
                           <div class="flex-between" style="margin-bottom:0.25rem;">
                             <div class="flex-row" style="gap:0.4rem;">
                               <span class="g27-soft-badge accent g27-mono">${formatMinutes(l.minutes)}</span>
-                              ${g ? `<button type="button" class="text-sm" style="font-weight:700;color:var(--text-primary);text-align:right;" data-g27-open-goal="${esc(g.id)}">${esc(g.title)}</button>` : ''}
+                              ${g ? `<button type="button" class="text-sm" style="font-weight:700;color:var(--text-primary);text-align:right;" data-g27-open-goal="${esc(g.id)}">${esc(g.title)}</button>` : `<span class="text-sm" style="font-weight:700;color:var(--text-primary);">${esc(l.freeTitle || 'عمل حر مركّز')}</span>`}
                             </div>
                             <span class="text-xs text-muted g27-mono">${esc(tStr)}</span>
                           </div>
@@ -2538,7 +3083,8 @@
       return;
     }
     if (_subMode === 'goal-detail' && _activeGoalId) {
-      _host.innerHTML = renderGoalDetailHTML();
+      _host.innerHTML = renderGoalDetailHTML() + renderQuickWorkSheetHTML();
+      if (_qwOpen && _qwMode === 'goal') patchQuickWorkSubgoalsDOM();
       return;
     }
     if (_subMode === 'goal-form' && _goalFormDraft) {
@@ -2563,10 +3109,11 @@
         <button type="button" class="nav-tab ${_activeTab === 'tracking' ? 'active' : ''}" data-g27-tab="tracking">التتبّع</button>
       </div>
       ${body}
+      ${renderQuickWorkSheetHTML()}
     `;
 
-    if (_activeTab === 'today' && _checkinStep === 'work') {
-      patchCheckinGoalTasksOnly();
+    if (_qwOpen && _qwMode === 'goal') {
+      patchQuickWorkSubgoalsDOM();
     }
     if (_activeTab === 'diary' && _composerKind === 'work') {
       patchDiaryComposerTaskSelect();
@@ -2580,18 +3127,75 @@
     const onClick = async (ev) => {
       const t = ev.target;
 
+      // تبديل صوت الاحتفالات
+      if (t.closest('#g27-sound-toggle-btn') || t.closest('[data-g27-toggle-sound]')) {
+        _data.soundEnabled = _data.soundEnabled === false;
+        await _core.storage.save(_data);
+        _host.querySelectorAll('#g27-sound-toggle-btn, [data-g27-toggle-sound]').forEach((b) => {
+          b.textContent = _data.soundEnabled ? '🔊' : '🔇';
+        });
+        if (_data.soundEnabled) playSoundTick();
+        _core.ui.toast(_data.soundEnabled ? '🔊 تم تفعيل أصوات الاحتفال' : '🔇 تم كتم الأصوات', 'info', 1800);
+        return;
+      }
+
+      // أحداث نافذة «+ تسجيل» السريعة للعمل والإنجاز
+      if (t.id === 'g27-qw-backdrop' || t.closest('#g27-qw-close') || t.closest('#g27-qw-cancel')) {
+        closeQuickWorkSheet();
+        return;
+      }
+      const qwModeBtn = t.closest('[data-qw-mode]');
+      if (qwModeBtn) {
+        _qwMode = qwModeBtn.dataset.qwMode;
+        const nEl = _host.querySelector('#g27-qw-note');
+        if (nEl) _qwNote = nEl.value;
+        const fEl = _host.querySelector('#g27-qw-free-title');
+        if (fEl) _qwFreeTitle = fEl.value;
+        render();
+        if (_qwMode === 'free') setTimeout(() => _host?.querySelector('#g27-qw-free-title')?.focus(), 40);
+        return;
+      }
+      const qwDurBtn = t.closest('[data-qw-dur]');
+      if (qwDurBtn) {
+        const mins = Number(qwDurBtn.dataset.qwDur) || 30;
+        const hm = splitHoursMinutes(mins);
+        _qwHours = hm.hours;
+        _qwMins = hm.minutes;
+        playSoundTick();
+        patchQuickWorkTimeDOM();
+        return;
+      }
+      const qwGoalBtn = t.closest('[data-qw-goal]');
+      if (qwGoalBtn) {
+        _qwGoalId = qwGoalBtn.dataset.qwGoal;
+        _qwTaskId = '';
+        _qwMarkDone = false;
+        _host.querySelectorAll('[data-qw-goal]').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.qwGoal === _qwGoalId);
+        });
+        patchQuickWorkSubgoalsDOM();
+        return;
+      }
+      const qwPickTag = t.closest('[data-qw-pick-tag]');
+      if (qwPickTag) {
+        const tag = _core.hashtags.cleanTagLabel(qwPickTag.dataset.qwPickTag);
+        if (tag) {
+          _qwTags = _core.hashtags.deduplicateTags([..._qwTags, tag]);
+          patchTagPickerDOM('qw', 'work', _qwTags);
+        }
+        return;
+      }
+      const qwRmTag = t.closest('[data-qw-rm-tag]');
+      if (qwRmTag) {
+        _qwTags.splice(Number(qwRmTag.dataset.qwRmTag), 1);
+        patchTagPickerDOM('qw', 'work', _qwTags);
+        return;
+      }
+
       const ciFromGoal = t.closest('[data-g27-ci-from-goal]');
       if (ciFromGoal) {
         ev.stopPropagation();
-        _ciGoalId = ciFromGoal.dataset.g27CiFromGoal;
-        _ciTaskId = '';
-        _ciTags = [];
-        _ciMarkDone = false;
-        _checkinDisplay = 'open';
-        _checkinStep = 'work';
-        _activeTab = 'today';
-        render();
-        setTimeout(() => _host?.querySelector('#g27-checkin-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 40);
+        openQuickWorkSheet({ mode: 'goal', goalId: ciFromGoal.dataset.g27CiFromGoal, minutes: 30 });
         return;
       }
 
@@ -2663,6 +3267,7 @@
         if (item) {
           item.done = !item.done;
           item.doneAt = item.done ? new Date().toISOString() : null;
+          if (item.done) playSoundTick();
           _core.ui.haptic(14);
           patchTodayTasksCardOnly();
           await _core.storage.save(_data);
@@ -2697,23 +3302,14 @@
       if (ttLog) {
         const item = (_data.todayTasks || []).find((x) => x.id === ttLog.dataset.g27TtLog);
         if (item) {
-          _diaryDate = _core.time.toLocalYMD();
-          if (item.goalId && _data.goals.some((g) => g.id === item.goalId)) {
-            _composerKind = 'work';
-            _composerGoalId = item.goalId;
-            _composerTaskId = '';
-          } else {
-            _composerKind = 'note';
-          }
-          _activeTab = 'diary';
-          render();
-          setTimeout(() => {
-            const noteEl = _host?.querySelector('#g27-log-note');
-            if (noteEl) {
-              noteEl.value = item.text;
-              noteEl.focus();
-            }
-          }, 40);
+          const hasLinkedGoal = Boolean(item.goalId && _data.goals.some((g) => g.id === item.goalId && g.status === 'active'));
+          openQuickWorkSheet({
+            mode: hasLinkedGoal ? 'goal' : 'free',
+            goalId: hasLinkedGoal ? item.goalId : '',
+            freeTitle: hasLinkedGoal ? '' : item.text,
+            note: hasLinkedGoal ? item.text : '',
+            minutes: 30,
+          });
         }
         return;
       }
@@ -2740,17 +3336,7 @@
         render();
         return;
       }
-      const ciGoalBtn = t.closest('[data-g27-ci-goal]');
-      if (ciGoalBtn) {
-        _ciGoalId = ciGoalBtn.dataset.g27CiGoal;
-        _ciTaskId = '';
-        _ciMarkDone = false;
-        _host.querySelectorAll('[data-g27-ci-goal]').forEach((b) => {
-          b.classList.toggle('selected', b.dataset.g27CiGoal === _ciGoalId);
-        });
-        patchCheckinGoalTasksOnly();
-        return;
-      }
+
       const ciWasteBtn = t.closest('[data-g27-ci-waste]');
       if (ciWasteBtn) {
         _ciWasteCat = ciWasteBtn.dataset.g27CiWaste;
@@ -2809,8 +3395,7 @@
         t.closest('#g27-empty-goals-btn') ||
         t.closest('#g27-empty-today-goal') ||
         t.closest('#g27-today-add-goal') ||
-        t.closest('#g27-diary-add-goal') ||
-        t.closest('#g27-ci-create-goal')
+        t.closest('#g27-diary-add-goal')
       ) {
         openGoalForm();
         return;
@@ -2848,26 +3433,23 @@
         return;
       }
       if (t.closest('#g27-detail-quick-log') && _activeGoalId) {
-        const gid = _activeGoalId;
-        closeGoalDetail();
-        _diaryDate = _core.time.toLocalYMD();
-        _composerKind = 'work';
-        _composerGoalId = gid;
-        _composerTaskId = '';
-        _activeTab = 'diary';
-        render();
+        openQuickWorkSheet({ mode: 'goal', goalId: _activeGoalId, minutes: 30 });
         return;
       }
       const statusBtn = t.closest('[data-g27-goal-status]');
       if (statusBtn && _activeGoalId) {
         const g = _data.goals.find((x) => x.id === _activeGoalId);
         if (g) {
+          const wasCompleted = g.status === 'completed';
           g.status = statusBtn.dataset.g27GoalStatus;
           g.updatedAt = new Date().toISOString();
           await _core.storage.save(_data);
-          _core.ui.haptic(16);
           render();
-          if (g.status === 'completed') _core.ui.toast('🎉 مبارك! تم إتمام الهدف بنجاح.', 'success');
+          if (g.status === 'completed' && !wasCompleted) {
+            triggerBigCelebration(g, computeGoalStats(g, _data.logs));
+          } else {
+            _core.ui.haptic(14);
+          }
         }
         return;
       }
@@ -2904,10 +3486,12 @@
         if (task) {
           task.done = !task.done;
           task.doneAt = task.done ? new Date().toISOString() : null;
-          g.updatedAt = new Date().toISOString();
-          _core.ui.haptic(14);
-          patchGoalTasksAndHeaderOnly();
-          await _core.storage.save(_data);
+          if (task.done) {
+            await finalizeSubgoalCompletion(g, task);
+          } else {
+            _core.ui.haptic(10);
+            await revertSubgoalCompletion(g, task);
+          }
         }
         return;
       }
@@ -2932,15 +3516,14 @@
 
       const logThisTask = t.closest('[data-g27-log-this-task]');
       if (logThisTask && _activeGoalId) {
-        const gid = _activeGoalId;
-        const tid = logThisTask.dataset.g27LogThisTask;
-        closeGoalDetail();
-        _diaryDate = _core.time.toLocalYMD();
-        _composerKind = 'work';
-        _composerGoalId = gid;
-        _composerTaskId = tid;
-        _activeTab = 'diary';
-        render();
+        const g = _data.goals.find((x) => x.id === _activeGoalId);
+        const tk = g && (g.tasks || []).find((x) => x.id === logThisTask.dataset.g27LogThisTask);
+        openQuickWorkSheet({
+          mode: 'goal',
+          goalId: _activeGoalId,
+          taskId: logThisTask.dataset.g27LogThisTask,
+          minutes: tk && tk.estMinutes > 0 && tk.estMinutes <= 180 ? tk.estMinutes : 30,
+        });
         return;
       }
 
@@ -3311,6 +3894,95 @@
         return;
       }
 
+      if (formId === 'g27-qw-form') {
+        ev.preventDefault();
+        const hVal = Number(_host.querySelector('#g27-qw-hours')?.value || 0);
+        const mVal = Number(_host.querySelector('#g27-qw-mins')?.value || 0);
+        const totalMin = combineHoursMinutes(hVal, mVal, MAX_LOG_HOURS);
+        if (totalMin < 1) {
+          _core.ui.toast('أدخل مدة العمل (دقيقة واحدة على الأقل).', 'warning');
+          _host.querySelector('#g27-qw-mins')?.focus();
+          return;
+        }
+
+        const note = _host.querySelector('#g27-qw-note')?.value.trim() || '';
+        const freeTitle = _host.querySelector('#g27-qw-free-title')?.value.trim() || '';
+        const pendingTag = _host.querySelector('#qw-tag-input')?.value.trim() || '';
+        if (pendingTag) {
+          const clean = _core.hashtags.cleanTagLabel(pendingTag);
+          if (clean) _qwTags = _core.hashtags.deduplicateTags([..._qwTags, clean]);
+        }
+        const inlineTags = extractInlineTags(_core, `${freeTitle} ${note}`);
+        const finalTags = _core.hashtags.deduplicateTags([..._qwTags, ...inlineTags]);
+
+        const todayYMD = _core.time.toLocalYMD();
+        const now = new Date().toISOString();
+        let targetGoal = null;
+        let targetTask = null;
+        let labelForToast = '';
+
+        if (_qwMode === 'goal') {
+          targetGoal = _data.goals.find((x) => x.id === _qwGoalId) || null;
+          if (!targetGoal) {
+            _core.ui.toast('اختر هدفاً أو بدّل إلى «كتابة حرة».', 'warning');
+            return;
+          }
+          if (_qwTaskId) {
+            targetTask = (targetGoal.tasks || []).find((x) => x.id === _qwTaskId) || null;
+          }
+          labelForToast = targetTask ? `${targetGoal.title} — ${targetTask.text}` : targetGoal.title;
+        } else {
+          if (!freeTitle && !note) {
+            _core.ui.toast('اكتب ما اشتغلت عليه أولاً.', 'warning');
+            _host.querySelector('#g27-qw-free-title')?.focus();
+            return;
+          }
+          labelForToast = freeTitle || note.slice(0, 48);
+        }
+
+        _data.logs.unshift({
+          id: _core.id('l27'),
+          date: todayYMD,
+          kind: 'work',
+          goalId: targetGoal ? targetGoal.id : '',
+          taskId: targetTask ? targetTask.id : '',
+          freeTitle: targetGoal ? '' : freeTitle,
+          minutes: totalMin,
+          wasteCategory: '',
+          hashtags: finalTags,
+          note,
+          createdAt: now,
+        });
+
+        const shouldMarkTaskDone = Boolean(targetGoal && targetTask && _qwMarkDone && !targetTask.done);
+        if (shouldMarkTaskDone) {
+          targetTask.done = true;
+          targetTask.doneAt = now;
+          targetGoal.updatedAt = now;
+        }
+
+        rememberTagsForKind('work', finalTags);
+        _qwOpen = false;
+        _qwTags = [];
+        _qwTaskId = '';
+        _qwFreeTitle = '';
+        _qwNote = '';
+        _qwMarkDone = false;
+
+        await _core.storage.save(_data);
+        render();
+
+        triggerSmallCelebration(
+          `+${formatMinutes(totalMin)} عمل مركّز!`,
+          labelForToast
+        );
+
+        if (shouldMarkTaskDone) {
+          await finalizeSubgoalCompletion(targetGoal, targetTask, { skipAutoCredit: true });
+        }
+        return;
+      }
+
       if (formId === 'g27-subgoal-editor-form') {
         ev.preventDefault();
         await saveSubgoalEditor();
@@ -3323,7 +3995,7 @@
         return;
       }
 
-      if (formId === 'g27-ci-work-form' || formId === 'g27-ci-waste-form' || formId === 'g27-ci-other-form') {
+      if (formId === 'g27-ci-waste-form' || formId === 'g27-ci-other-form') {
         ev.preventDefault();
         const todayYMD = _core.time.toLocalYMD();
         const now = new Date().toISOString();
@@ -3406,7 +4078,8 @@
         _ciMarkDone = false;
         _checkinStep = 'done';
         await _core.storage.save(_data);
-        _core.ui.haptic(20);
+        playSoundSoftSave();
+        _core.ui.haptic(14);
         render();
         return;
       }
@@ -3574,12 +4247,13 @@
         patchDiaryComposerTaskSelect();
       } else if (id === 'g27-log-markdone') {
         _composerMarkDone = ev.target.checked;
-      } else if (id === 'g27-ci-task-select') {
-        _ciTaskId = ev.target.value;
-        _ciMarkDone = false;
-        patchCheckinGoalTasksOnly();
-      } else if (id === 'g27-ci-markdone') {
-        _ciMarkDone = ev.target.checked;
+      } else if (id === 'g27-qw-task-select') {
+        _qwTaskId = ev.target.value;
+        _qwMarkDone = false;
+        patchQuickWorkSubgoalsDOM();
+      } else if (id === 'g27-qw-markdone') {
+        _qwMarkDone = ev.target.checked;
+
       } else if (id === 'g27-tt-goal-select') {
         _todayTaskGoalId = ev.target.value;
       } else if (id === 'g27-le-goal' && _logEditDraft) {
@@ -3622,6 +4296,12 @@
           _composerDuration = v;
           patchDurationPillsOnly('diary', _composerDuration);
         }
+      } else if (id === 'g27-qw-hours') {
+        _qwHours = Math.max(0, Math.min(MAX_LOG_HOURS, Number(ev.target.value || 0)));
+        patchQuickWorkTimeDOM();
+      } else if (id === 'g27-qw-mins') {
+        _qwMins = Math.max(0, Math.min(59, Number(ev.target.value || 0)));
+        patchQuickWorkTimeDOM();
       } else if (id === 'ci-custom-min') {
         const v = Number(ev.target.value);
         if (v > 0) {
@@ -3633,7 +4313,7 @@
 
     const onKeydown = (ev) => {
       const id = ev.target.id;
-      if ((id === 'diary-tag-input' || id === 'ci-tag-input' || id === 'le-tag-input') && (ev.key === 'Enter' || ev.key === ',' || ev.key === '،')) {
+      if ((id === 'diary-tag-input' || id === 'ci-tag-input' || id === 'le-tag-input' || id === 'qw-tag-input') && (ev.key === 'Enter' || ev.key === ',' || ev.key === '،')) {
         ev.preventDefault();
         const val = ev.target.value.trim();
         if (!val) return;
@@ -3650,6 +4330,9 @@
         } else if (id === 'le-tag-input' && _logEditDraft) {
           _logEditDraft.hashtags = _core.hashtags.deduplicateTags([..._logEditDraft.hashtags, clean]);
           patchTagPickerDOM('le', _logEditDraft.kind, _logEditDraft.hashtags);
+        } else if (id === 'qw-tag-input') {
+          _qwTags = _core.hashtags.deduplicateTags([..._qwTags, clean]);
+          patchTagPickerDOM('qw', 'work', _qwTags);
         }
       }
     };
@@ -3658,7 +4341,23 @@
     _host.addEventListener('submit', onSubmit);
     _host.addEventListener('change', onChange);
     _host.addEventListener('input', onInput);
+    const onDocKeydown = (ev) => {
+      if (ev.key === 'Escape') {
+        const bigCel = document.getElementById('g27-big-celebrate-overlay');
+        if (bigCel) {
+          ev.stopPropagation();
+          bigCel.remove();
+          return;
+        }
+        if (_qwOpen) {
+          ev.stopPropagation();
+          closeQuickWorkSheet();
+        }
+      }
+    };
+
     _host.addEventListener('keydown', onKeydown);
+    document.addEventListener('keydown', onDocKeydown, true);
 
     _cleanupFns = [
       () => _host.removeEventListener('click', onClick),
@@ -3666,6 +4365,7 @@
       () => _host.removeEventListener('change', onChange),
       () => _host.removeEventListener('input', onInput),
       () => _host.removeEventListener('keydown', onKeydown),
+      () => document.removeEventListener('keydown', onDocKeydown, true),
     ];
   }
 
@@ -3677,7 +4377,7 @@
     name: 'أهداف 2027',
     subtitle: 'الأهداف، الخطط التفصيلية، ومهمات ويوميات التركيز',
     icon: '◎',
-    version: '1.5.0',
+    version: '1.7.0',
     accent: '#0F6B7A',
     accentHover: '#0B5562',
     accentDark: '#4DC4D6',
@@ -4585,7 +5285,251 @@
       [data-platform="goals2027"] .g27-14-bar.waste { background: var(--status-danger); opacity: 0.85; }
       [data-platform="goals2027"] .g27-14-bar.empty { background: var(--bg-surface-muted); }
       [data-platform="goals2027"] .g27-waste-fill { background: var(--status-danger) !important; }
+
+      /* ====================================================================
+         9. Quick Work Bottom-Sheet (+ تسجيل) & Celebrations (v1.7.0)
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-qw-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 95;
+        background: var(--bg-overlay);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 0.75rem;
+        animation: fadeIn var(--dur-fast) var(--ease-calm);
+      }
+      @media (min-width: 640px) {
+        [data-platform="goals2027"] .g27-qw-backdrop {
+          align-items: center;
+        }
+      }
+      [data-platform="goals2027"] .g27-qw-sheet {
+        width: min(500px, 100%);
+        max-height: 88dvh;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 24px;
+        padding: 0.65rem 1.2rem calc(1.1rem + var(--safe-bottom));
+        box-shadow: 0 20px 52px rgba(0, 0, 0, 0.28);
+        display: flex;
+        flex-direction: column;
+        animation: fadeInUp var(--dur-normal) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-qw-handle {
+        width: 38px;
+        height: 4px;
+        border-radius: var(--radius-pill);
+        background: var(--border-strong);
+        margin: 0 auto 0.75rem;
+      }
+      [data-platform="goals2027"] .g27-qw-scroll {
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        padding-inline-end: 0.1rem;
+      }
+      [data-platform="goals2027"] .g27-qw-time-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      [data-platform="goals2027"] .g27-qw-time-box {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.45rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 13px;
+        background: var(--bg-surface-soft);
+        border: 1px solid var(--border-subtle);
+      }
+      [data-platform="goals2027"] .g27-qw-time-box:focus-within {
+        border-color: var(--accent-primary-border);
+        background: var(--bg-surface);
+      }
+      [data-platform="goals2027"] .g27-qw-num-input {
+        width: 100%;
+        min-width: 0;
+        border: none;
+        background: transparent;
+        color: var(--text-primary);
+        font-size: 1.05rem;
+        font-weight: 800;
+        outline: none;
+      }
+
+      /* Floating Small Celebration Pill */
+      .g27-mini-celebrate {
+        position: fixed;
+        top: calc(1rem + env(safe-area-inset-top, 0px));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        padding: 0.72rem 1.1rem;
+        border-radius: 999px;
+        background: var(--bg-surface);
+        border: 1px solid var(--accent-primary-border);
+        box-shadow: 0 12px 34px rgba(15, 107, 122, 0.22), 0 2px 8px rgba(0, 0, 0, 0.12);
+        max-width: min(92vw, 420px);
+        animation: g27CelSlideIn 320ms var(--ease-calm) both;
+      }
+      .g27-mini-celebrate.is-leaving {
+        opacity: 0;
+        transform: translate(-50%, -14px);
+        transition: opacity 240ms ease, transform 240ms ease;
+      }
+      .g27-mc-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--accent-primary);
+        color: #FAF9F7;
+        display: grid;
+        place-items: center;
+        font-size: 0.9rem;
+        flex-shrink: 0;
+      }
+      .g27-mc-body {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .g27-mc-body strong {
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        line-height: 1.25;
+      }
+      .g27-mc-body span {
+        font-size: 0.72rem;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @keyframes g27CelSlideIn {
+        from { opacity: 0; transform: translate(-50%, -18px) scale(0.95); }
+        to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      }
+
+      /* Full-Screen Yearly Goal Big Celebration Modal */
+      .g27-big-cel-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        background: rgba(8, 16, 15, 0.72);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.25rem;
+        animation: fadeIn 260ms var(--ease-calm);
+      }
+      .g27-big-cel-card {
+        position: relative;
+        overflow: hidden;
+        width: min(410px, 100%);
+        background: var(--bg-surface);
+        border: 1px solid var(--accent-gold-border);
+        border-radius: 26px;
+        padding: 1.8rem 1.45rem 1.45rem;
+        text-align: center;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.65rem;
+        animation: fadeInUp 340ms var(--ease-calm);
+      }
+      .g27-big-cel-glow {
+        position: absolute;
+        top: -60px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 240px;
+        height: 240px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(212, 174, 106, 0.25) 0%, rgba(15, 107, 122, 0.08) 48%, transparent 72%);
+        pointer-events: none;
+      }
+      .g27-big-cel-emblem {
+        position: relative;
+        z-index: 1;
+        width: 68px;
+        height: 68px;
+        border-radius: 22px;
+        background: linear-gradient(145deg, var(--accent-gold-soft), var(--accent-primary-soft));
+        border: 1px solid var(--accent-gold-border);
+        display: grid;
+        place-items: center;
+        font-size: 2rem;
+        margin-bottom: 0.2rem;
+      }
+      .g27-big-cel-kicker {
+        position: relative;
+        z-index: 1;
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: var(--accent-gold);
+        letter-spacing: 0.02em;
+      }
+      .g27-big-cel-title {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        font-size: 1.32rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        line-height: 1.4;
+      }
+      .g27-big-cel-stats {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        flex-wrap: wrap;
+        margin: 0.25rem 0;
+      }
+      .g27-big-cel-stat {
+        padding: 0.26rem 0.68rem;
+        border-radius: var(--radius-pill);
+        background: var(--bg-surface-soft);
+        border: 1px solid var(--border-subtle);
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+      .g27-big-cel-msg {
+        position: relative;
+        z-index: 1;
+        margin: 0 0 0.55rem;
+        font-size: 0.82rem;
+        color: var(--text-secondary);
+        line-height: 1.65;
+      }
+      .g27-big-cel-actions {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 0.48rem;
+      }
     `,
+
 
     supportedIntents: ['add-task', 'open-goal', 'open-diary'],
 
@@ -4677,7 +5621,7 @@
             id: l.id,
             date: ymd,
             kindLabel: `إنجاز • ${formatMinutes(mins)}`,
-            title: g ? g.title : 'عمل مركّز',
+            title: g ? g.title : (l.freeTitle || 'عمل مركّز'),
             snippet: l.note || '',
             timeLabel: l.createdAt ? core.time.formatTime(new Date(l.createdAt)) : '',
             sortKey: l.createdAt || `${ymd}T12:00:00`,
@@ -4709,6 +5653,23 @@
             sortKey: l.createdAt || `${ymd}T12:00:00`,
           });
         }
+      });
+
+      (data.todayTasks || []).forEach((tt) => {
+        if (!tt.done) return;
+        const ymd = tt.date || (tt.doneAt ? core.time.toLocalYMD(new Date(tt.doneAt)) : '');
+        if (!ymd || ymd < fromYMD || ymd > toYMD) return;
+        const slot = ensure(ymd);
+        slot.timeline.push({
+          type: 'today-task',
+          id: tt.id,
+          date: ymd,
+          kindLabel: 'مهمة يوم مكتملة ✓',
+          title: tt.text,
+          snippet: '',
+          timeLabel: tt.doneAt ? core.time.formatTime(new Date(tt.doneAt)) : '',
+          sortKey: tt.doneAt || `${ymd}T12:00:00`,
+        });
       });
 
       return map;
@@ -4754,14 +5715,14 @@
       data.logs.forEach((l) => {
         const g = data.goals.find((x) => x.id === l.goalId);
         const tagsStr = (l.hashtags || []).join(' ');
-        const hay = core.hashtags.normalizeArabic(`${l.note} ${l.wasteCategory} ${tagsStr} ${g ? g.title : ''}`);
+        const hay = core.hashtags.normalizeArabic(`${l.freeTitle || ''} ${l.note} ${l.wasteCategory} ${tagsStr} ${g ? g.title : ''}`);
         if (hay.includes(normQuery)) {
           hits.push({
             type: 'diary',
             id: l.id,
             date: l.date,
             kindLabel: l.kind === 'work' ? 'إنجاز يومي' : l.kind === 'waste' ? 'وقت ضائع' : 'يومية',
-            title: l.kind === 'work' && g ? `${g.title} (${formatMinutes(l.minutes)})` : l.kind === 'waste' ? `${l.wasteCategory} (${formatMinutes(l.minutes)})` : (l.note || '').slice(0, 56),
+            title: l.kind === 'work' ? `${g ? g.title : (l.freeTitle || 'عمل مركّز')} (${formatMinutes(l.minutes)})` : l.kind === 'waste' ? `${l.wasteCategory} (${formatMinutes(l.minutes)})` : (l.note || '').slice(0, 56),
             snippet: `${(l.hashtags || []).map((t) => '#' + t).join(' ')} ${l.note || ''}`.trim().slice(0, 90),
             dateLabel: l.date,
           });
@@ -4890,10 +5851,17 @@
       };
     },
 
-    /* ---- تقرير PDF تنفيذي ملون شامل لكل الأهداف والأهداف الفرعية ومهمات اليوم وكامل اليوميات ---- */
-    getPdfSection(core, rangeDays, hideDetails) {
+    /* ---- تقرير PDF تنفيذي ملون شامل لكل الأهداف والأهداف الفرعية ومهمات اليوم وكامل اليوميات وإغلاقات الأيام ---- */
+    getPdfSection(core, rangeDays, hideDetails = false, opts = {}) {
       const esc = core.ui.escapeHTML;
       const data = loadData(core);
+      const mode = opts.mode || (hideDetails ? 'summary' : 'full');
+      const includeStats = opts.includeStats !== false;
+      const includeFullText = opts.includeFullText !== undefined ? Boolean(opts.includeFullText) : (mode === 'full' && !hideDetails);
+      const includeTasksAndCovenants = opts.includeTasksAndCovenants !== undefined ? Boolean(opts.includeTasksAndCovenants) : true;
+      const includeDailyLogs = opts.includeDailyLogs !== undefined ? Boolean(opts.includeDailyLogs) : (mode !== 'summary');
+      const hideSensitive = Boolean(opts.hideSensitive || hideDetails);
+
       const cutoff = rangeDays ? Date.now() - rangeDays * 86400000 : 0;
       const logs = cutoff
         ? data.logs.filter((l) => parseDate(core, l.date || l.createdAt).getTime() >= cutoff)
@@ -4901,6 +5869,9 @@
       const todayTasks = cutoff
         ? (data.todayTasks || []).filter((t) => parseDate(core, t.date || t.createdAt).getTime() >= cutoff)
         : (data.todayTasks || []);
+      const closeouts = Object.entries(data.dayCloseouts || {})
+        .filter(([ymd, c]) => c && (c.highlight || c.rating) && (!cutoff || parseDate(core, ymd).getTime() >= cutoff))
+        .sort((a, b) => String(b[0]).localeCompare(String(a[0])));
 
       const workMin = logs.filter((l) => l.kind === 'work').reduce((s, l) => s + Number(l.minutes || 0), 0);
       const wasteMin = logs.filter((l) => l.kind === 'waste').reduce((s, l) => s + Number(l.minutes || 0), 0);
@@ -4909,14 +5880,15 @@
 
       const goalRows = data.goals
         .map((g) => {
-          const st = computeGoalStats(g, logs);
+          const st = computeGoalStats(g, data.logs);
           const pil = getPillarObj(g.pillar);
-          const subList = !hideDetails && Array.isArray(g.tasks) && g.tasks.length > 0
+          const statusLbl = g.status === 'completed' ? 'مكتمل ✓' : g.status === 'paused' ? 'مؤجّل' : 'نشط';
+          const subList = includeTasksAndCovenants && Array.isArray(g.tasks) && g.tasks.length > 0
             ? `<ul style="margin:4px 0 0;padding-inline-start:16px;font-size:10px;color:#2E3B37;">
                 ${g.tasks
                   .map((t) => {
                     const tm = computeTaskMinutes(g.id, t.id, data.logs);
-                    return `<li>${t.done ? '✓' : '○'} <strong>${esc(t.text)}</strong>${t.phase ? ` [${esc(t.phase)}]` : ''}${t.estMinutes ? ` — المقدّر: ${formatMinutes(t.estMinutes)}` : ''}${tm > 0 ? ` (أُنجز: ${formatMinutes(tm)})` : ''}</li>`;
+                    return `<li style="margin-bottom:2px;">${t.done ? '✓' : '○'} <strong>${esc(t.text)}</strong>${t.phase ? ` [${esc(t.phase)}]` : ''}${t.estMinutes ? ` — المقدّر: ${formatMinutes(t.estMinutes)}` : ''}${tm > 0 ? ` (أُنجز: ${formatMinutes(tm)})` : ''}${t.deadline ? ` · حتى ${esc(t.deadline)}` : ''}${includeFullText && !hideSensitive && t.notes ? `<div style="color:#52615C;font-size:9.6px;white-space:pre-line;">${esc(t.notes)}</div>` : ''}</li>`;
                   })
                   .join('')}
                </ul>`
@@ -4924,12 +5896,12 @@
           return `
             <tr>
               <td>
-                <strong>${esc(g.title)}</strong>
-                ${!hideDetails && g.why ? `<div style="color:#0B5562;font-size:9.8px;margin-top:2px;">الدافع: ${esc(g.why)}</div>` : ''}
-                ${!hideDetails && g.plan ? `<div style="color:#465450;font-size:10px;margin-top:3px;white-space:pre-line;">${esc(g.plan)}</div>` : ''}
+                <strong>${esc(g.title)}</strong> <span style="font-size:9.5px;color:#0F6B7A;">(${statusLbl})</span>
+                ${includeFullText && !hideSensitive && g.why ? `<div style="color:#0B5562;font-size:9.8px;margin-top:2px;"><strong>الدافع:</strong> ${esc(g.why)}</div>` : ''}
+                ${includeFullText && !hideSensitive && g.plan ? `<div style="color:#465450;font-size:10px;margin-top:3px;white-space:pre-line;"><strong>الخطة:</strong> ${esc(g.plan)}</div>` : ''}
                 ${subList}
               </td>
-              <td>${esc(pil.icon)} ${esc(pil.label)}<div style="font-size:9.5px;color:#7B8883;">${esc(getQuarterLabel(g.quarter))}</div></td>
+              <td>${esc(pil.icon)} ${esc(pil.label)}<div style="font-size:9.5px;color:#7B8883;">${esc(getQuarterLabel(g.quarter))}${g.deadline ? `<br/>حتى ${esc(g.deadline)}` : ''}</div></td>
               <td>${st.doneTasks}/${st.tasksCount}</td>
               <td>${formatMinutes(st.loggedMinutes)}${g.targetHours ? `<div style="font-size:9.5px;color:#7B8883;">من ${g.targetHours} س</div>` : ''}</td>
               <td><strong>${st.progress}%</strong></td>
@@ -4943,13 +5915,13 @@
           const tk = g && l.taskId ? (g.tasks || []).find((x) => x.id === l.taskId) : null;
           const kindBadge =
             l.kind === 'work'
-              ? '<span class="pdf-pill repented">🎯 عمل على هدف</span>'
+              ? '<span class="pdf-pill repented">🎯 عمل</span>'
               : l.kind === 'waste'
-              ? '<span class="pdf-pill pending">⏳ وقت ضائع</span>'
+              ? '<span class="pdf-pill pending">⏳ تشتّت</span>'
               : '<span class="pdf-pill reviewing">📝 يومية</span>';
           const titleCell =
             l.kind === 'work'
-              ? `<strong>${esc(g ? g.title : 'عمل مركّز')}</strong>${tk ? `<div style="font-size:10px;color:#0F6B7A;">☑️ ${esc(tk.text)}</div>` : ''}`
+              ? `<strong>${esc(g ? g.title : (l.freeTitle || 'عمل مركّز'))}</strong>${tk ? `<div style="font-size:10px;color:#0F6B7A;">☑️ ${esc(tk.text)}</div>` : ''}`
               : l.kind === 'waste'
               ? `<strong style="color:#A63C30;">${esc(l.wasteCategory || 'وقت ضائع')}</strong>`
               : '<strong>مذكّرة يومية</strong>';
@@ -4962,7 +5934,7 @@
               <td>${kindBadge}</td>
               <td>
                 ${titleCell}
-                ${!hideDetails && l.note ? `<div style="color:#465450;font-size:10px;margin-top:2px;white-space:pre-line;">${esc(l.note)}</div>` : ''}
+                ${includeFullText && !hideSensitive && l.note ? `<div style="color:#465450;font-size:10px;margin-top:2px;white-space:pre-line;">${esc(l.note)}</div>` : ''}
                 ${tagsHtml ? `<div style="margin-top:2px;">${tagsHtml}</div>` : ''}
               </td>
               <td style="white-space:nowrap;"><strong>${l.minutes > 0 ? formatMinutes(l.minutes) : '—'}</strong></td>
@@ -4970,7 +5942,7 @@
         })
         .join('');
 
-      const ttHtml = todayTasks.length > 0
+      const ttHtml = includeTasksAndCovenants && todayTasks.length > 0
         ? `<div class="pdf-card-box">
              <strong style="color:#0F6B7A;font-size:11.5px;display:block;margin-bottom:5px;">☑️ مهمات الأيام المسجّلة (${todayTasks.length}):</strong>
              <ul style="margin:0;padding-inline-start:18px;font-size:10.5px;color:#2C3834;">
@@ -4981,19 +5953,34 @@
            </div>`
         : '';
 
+      const closeoutsHtml = includeFullText && !hideSensitive && closeouts.length > 0
+        ? `<div class="pdf-card-box">
+             <strong style="color:#0F6B7A;font-size:11.5px;display:block;margin-bottom:5px;">🌙 خلاصات وإغلاقات الأيام (${closeouts.length}):</strong>
+             <ul style="margin:0;padding-inline-start:18px;font-size:10.5px;color:#2C3834;">
+               ${closeouts
+                 .map(([ymd, c]) => `<li><strong>${esc(ymd)}</strong> ${c.rating ? `(${'★'.repeat(Number(c.rating))})` : ''}: ${esc(c.highlight || '—')}</li>`)
+                 .join('')}
+             </ul>
+           </div>`
+        : '';
+
       return `
         <div class="pdf-platform-block" style="border-top-color:#0F6B7A;">
           <div class="pdf-platform-header" style="background:#EBF6F8 !important;color:#0B4B57 !important;border-inline-start:5px solid #0F6B7A;">
-            <h2>🎯 منصة أهداف 2027 — الأهداف، الخطط، واليوميات</h2>
+            <h2>◎ منصة أهداف 2027 — الأهداف، الخطط، واليوميات</h2>
             <span>${data.goals.length} هدف • ${logs.length} قيد يومي • نسبة التركيز ${focusRatio}%</span>
           </div>
 
-          <div class="pdf-kpi-grid">
-            <div class="pdf-kpi info"><div class="pdf-kpi-label">متوسط إنجاز 2027</div><div class="pdf-kpi-val">${overallPct}%</div></div>
-            <div class="pdf-kpi success"><div class="pdf-kpi-label">الوقت المُثمر</div><div class="pdf-kpi-val">${formatMinutes(workMin)}</div></div>
-            <div class="pdf-kpi danger"><div class="pdf-kpi-label">الوقت الضائع</div><div class="pdf-kpi-val">${formatMinutes(wasteMin)}</div></div>
-            <div class="pdf-kpi gold"><div class="pdf-kpi-label">نسبة التركيز الصافي</div><div class="pdf-kpi-val">${focusRatio}%</div></div>
-          </div>
+          ${
+            includeStats
+              ? `<div class="pdf-kpi-grid">
+                   <div class="pdf-kpi info"><div class="pdf-kpi-label">متوسط إنجاز 2027</div><div class="pdf-kpi-val">${overallPct}%</div></div>
+                   <div class="pdf-kpi success"><div class="pdf-kpi-label">الوقت المُثمر</div><div class="pdf-kpi-val">${formatMinutes(workMin)}</div></div>
+                   <div class="pdf-kpi danger"><div class="pdf-kpi-label">الوقت الضائع</div><div class="pdf-kpi-val">${formatMinutes(wasteMin)}</div></div>
+                   <div class="pdf-kpi gold"><div class="pdf-kpi-label">نسبة التركيز الصافي</div><div class="pdf-kpi-val">${focusRatio}%</div></div>
+                 </div>`
+              : ''
+          }
 
           ${
             data.goals.length > 0
@@ -5016,17 +6003,18 @@
           }
 
           ${ttHtml}
+          ${closeoutsHtml}
 
           ${
-            logs.length > 0
+            includeDailyLogs && logs.length > 0
               ? `<div class="pdf-section">
-                   <h3 class="pdf-section-title" style="color:#0F6B7A;">📓 سجل اليوميات الكامل — ماذا فعلت اليوم (${logs.length})</h3>
+                   <h3 class="pdf-section-title" style="color:#0F6B7A;">📓 سجل اليوميات الكامل (${logs.length})</h3>
                    <table class="pdf-table">
                      <thead>
                        <tr>
                          <th style="width:13%;background:#0F6B7A !important;">التاريخ</th>
-                         <th style="width:16%;background:#0F6B7A !important;">النوع</th>
-                         <th style="width:58%;background:#0F6B7A !important;">التفاصيل والهاشتاجات</th>
+                         <th style="width:15%;background:#0F6B7A !important;">النوع</th>
+                         <th style="width:59%;background:#0F6B7A !important;">التفاصيل والهاشتاجات</th>
                          <th style="width:13%;background:#0F6B7A !important;">المدة</th>
                        </tr>
                      </thead>
@@ -5058,6 +6046,8 @@
       _editingTodayTaskId = null;
       _todayTaskOptsOpen = false;
       _subgoalQuickMetaOpen = false;
+      _qwOpen = false;
+      _qwTags = [];
       _subMode = null;
       _activeGoalId = null;
       _goalFormDraft = null;
@@ -5069,6 +6059,8 @@
     },
 
     unmount() {
+      clearFxVisuals();
+      _qwOpen = false;
       flushPlanAutoSaveNow();
       _cleanupFns.forEach((fn) => fn());
       _cleanupFns = [];

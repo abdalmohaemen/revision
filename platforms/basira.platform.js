@@ -1847,7 +1847,7 @@
     name: 'منصة البصيرة',
     subtitle: 'حفظ التجارب ومعمل تقطير الحكمة',
     icon: '🧭',
-    version: '1.2.0',
+    version: '1.3.0',
     accent: '#3A5284',
     accentHover: '#2C416C',
     accentDark: '#7C9CE0',
@@ -2068,11 +2068,20 @@
         if (!map[ymd]) map[ymd] = { clarityCount: 0, hashtags: [], timeline: [] };
         return map[ymd];
       };
+      const pickYMD = (eventDate, createdAt) => {
+        const evYMD = eventDate && /^\d{4}-\d{2}-\d{2}$/.test(String(eventDate).trim())
+          ? String(eventDate).trim()
+          : (eventDate ? core.time.toLocalYMD(parseDate(core, eventDate)) : '');
+        const crYMD = createdAt ? core.time.toLocalYMD(new Date(createdAt)) : '';
+        if (evYMD && evYMD >= fromYMD && evYMD <= toYMD) return evYMD;
+        if (crYMD && crYMD >= fromYMD && crYMD <= toYMD) return crYMD;
+        return '';
+      };
 
       data.experiences.forEach((e) => {
         const dt = parseDate(core, e.date || e.createdAt);
-        const ymd = e.date || core.time.toLocalYMD(dt);
-        if (!ymd || ymd < fromYMD || ymd > toYMD) return;
+        const ymd = pickYMD(e.date, e.createdAt);
+        if (!ymd) return;
         const slot = ensure(ymd);
         slot.clarityCount += 1;
         (e.hashtags || []).forEach((t) => slot.hashtags.push({ tag: t, kind: 'clarity' }));
@@ -2088,9 +2097,9 @@
       });
 
       data.capsules.forEach((c) => {
-        const dt = new Date(c.createdAt);
-        const ymd = core.time.toLocalYMD(dt);
-        if (!ymd || ymd < fromYMD || ymd > toYMD) return;
+        const dt = new Date(c.createdAt || Date.now());
+        const ymd = pickYMD(c.openedAt, c.createdAt);
+        if (!ymd) return;
         const slot = ensure(ymd);
         slot.clarityCount += 1;
         slot.timeline.push({
@@ -2224,12 +2233,16 @@
     getInsights(core, rangeDays) {
       const data = loadData(core);
       const cutoff = rangeDays ? Date.now() - rangeDays * 86400000 : 0;
-      const exps = cutoff
-        ? data.experiences.filter((e) => parseDate(core, e.date || e.createdAt).getTime() >= cutoff)
-        : data.experiences;
-      const caps = cutoff
-        ? data.capsules.filter((c) => new Date(c.createdAt).getTime() >= cutoff)
-        : data.capsules;
+      const inRange = (eventDate, createdAt) => {
+        if (!cutoff) return true;
+        const evT = eventDate ? parseDate(core, eventDate).getTime() : 0;
+        const crT = createdAt ? new Date(createdAt).getTime() : 0;
+        return evT >= cutoff || crT >= cutoff;
+      };
+
+      const exps = data.experiences.filter((e) => inRange(e.date, e.createdAt));
+      const caps = data.capsules.filter((c) => inRange(c.openedAt, c.createdAt));
+      const allTotal = data.experiences.length + data.capsules.length;
 
       const lawsCount = exps.filter((e) => e.stage === 'law').length;
       const verCount = exps.reduce((s, e) => s + Number(e.verifiedCount || 0), 0);
@@ -2242,7 +2255,11 @@
 
       const insights = [];
       if (exps.length === 0 && caps.length === 0) {
-        insights.push('ابدأ بتقطير أول تجربة في «منصة البصيرة» — فالعقل حفظ التجارب وتحويلها لقواعد واضحة.');
+        insights.push(
+          allTotal > 0
+            ? `لديك ${allTotal} تجربة وكبسولة في السجل الكلي — قطّر تجربة جديدة خلال هذه الفترة لتغذية دستورك.`
+            : 'ابدأ بتقطير أول تجربة في «منصة البصيرة» — فالعقل حفظ التجارب وتحويلها لقواعد واضحة.'
+        );
       } else {
         if (topDom) {
           insights.push(`أكثر مجال تتشكّل فيه بصيرتك حالياً هو «${topDom.icon} ${topDom.label}» (${topDomEntry[1]} تجارب).`);
@@ -2257,9 +2274,10 @@
 
       return {
         totalCount: exps.length + caps.length,
+        allTimeTotal: allTotal,
         summaryLine: `${exps.length} تجربة مقطّرة • ${lawsCount} قاعدة راسخة`,
         activityDates: [
-          ...exps.map((e) => e.date || e.createdAt),
+          ...exps.map((e) => e.createdAt || e.date),
           ...caps.map((c) => c.createdAt),
         ],
         kpis: [
@@ -2271,16 +2289,43 @@
       };
     },
 
-    getPdfSection(core, rangeDays, hideDetails) {
+    getPdfSection(core, rangeDays, hideDetails = false, opts = {}) {
       const esc = core.ui.escapeHTML;
       const data = loadData(core);
+      const mode = opts.mode || (hideDetails ? 'summary' : 'full');
+      const includeStats = opts.includeStats !== false;
+      const includeFullText = opts.includeFullText !== undefined ? Boolean(opts.includeFullText) : (mode === 'full' && !hideDetails);
+      const includeTasksAndCovenants = opts.includeTasksAndCovenants !== undefined ? Boolean(opts.includeTasksAndCovenants) : true;
+      const hideSensitive = Boolean(opts.hideSensitive || hideDetails);
+
       const cutoff = rangeDays ? Date.now() - rangeDays * 86400000 : 0;
-      const exps = cutoff
-        ? data.experiences.filter((e) => parseDate(core, e.date || e.createdAt).getTime() >= cutoff)
-        : data.experiences;
-      const openedCaps = data.capsules.filter((c) => c.openedAt && (!cutoff || new Date(c.openedAt).getTime() >= cutoff));
+      const inRange = (eventDate, createdAt) => {
+        if (!cutoff) return true;
+        const evT = eventDate ? parseDate(core, eventDate).getTime() : 0;
+        const crT = createdAt ? new Date(createdAt).getTime() : 0;
+        return evT >= cutoff || crT >= cutoff;
+      };
+
+      const exps = data.experiences.filter((e) => inRange(e.date, e.createdAt));
+      const openedCaps = data.capsules.filter((c) => c.openedAt && inRange(c.openedAt, c.createdAt));
       const sealedCaps = data.capsules.filter((c) => !c.openedAt);
-      const lawsCount = exps.filter((e) => e.stage === 'law').length;
+      const laws = exps.filter((e) => e.stage === 'law');
+      const verCount = exps.reduce((s, e) => s + Number(e.verifiedCount || 0), 0);
+
+      // دستور القواعد الراسخة في الصدارة
+      const codexHtml = laws.length > 0
+        ? `<div class="pdf-section pdf-card-box" style="border-inline-start:4px solid #3A5284;background:#F3F6FC !important;">
+             <h3 class="pdf-section-title" style="color:#2C416C;">🏛️ دستور القواعد الراسخة (${laws.length})</h3>
+             <ol style="margin:0;padding-inline-start:18px;font-size:10.8px;color:#1D2724;">
+               ${laws
+                 .map(
+                   (e) =>
+                     `<li style="margin-bottom:5px;"><strong>«${esc(e.insight || e.title)}»</strong>${e.rule ? `<div style="color:#1E5647;font-size:10px;"><strong>القاعدة:</strong> ${esc(e.rule)}</div>` : ''}</li>`
+                 )
+                 .join('')}
+             </ol>
+           </div>`
+        : '';
 
       const rows = exps
         .map((e) => {
@@ -2293,9 +2338,9 @@
               <td>
                 <strong>${e.starred ? '⭐ ' : ''}${esc(e.title)}</strong>
                 ${e.insight ? `<div style="color:#2C416C;font-weight:700;margin-top:3px;">«${esc(e.insight)}»</div>` : ''}
-                ${!hideDetails && e.rule ? `<div style="color:#1E5647;font-size:10px;margin-top:3px;"><strong>القاعدة العملية:</strong> ${esc(e.rule)}</div>` : ''}
-                ${!hideDetails && e.oldAssumption ? `<div style="color:#7B8883;font-size:9.8px;margin-top:2px;">الفرضية القديمة: ${esc(e.oldAssumption)}</div>` : ''}
-                ${!hideDetails && e.situation ? `<div style="color:#465450;font-size:10px;margin-top:3px;white-space:pre-line;">${esc(e.situation)}</div>` : ''}
+                ${e.rule ? `<div style="color:#1E5647;font-size:10px;margin-top:3px;"><strong>القاعدة العملية:</strong> ${esc(e.rule)}</div>` : ''}
+                ${includeFullText && !hideSensitive && e.oldAssumption ? `<div style="color:#7B8883;font-size:9.8px;margin-top:2px;"><strong>الفرضية القديمة:</strong> ${esc(e.oldAssumption)}</div>` : ''}
+                ${includeFullText && !hideSensitive && e.situation ? `<div style="color:#465450;font-size:10px;margin-top:3px;white-space:pre-line;"><strong>الموقف:</strong> ${esc(e.situation)}</div>` : ''}
                 ${tags ? `<div style="margin-top:3px;">${tags}</div>` : ''}
               </td>
               <td>${esc(dm.icon)} ${esc(dm.label)}</td>
@@ -2304,82 +2349,68 @@
         })
         .join('');
 
-      const openedCapsHtml = openedCaps
-        .map(
-          (c) => `
-          <div class="pdf-card-box" style="border-inline-start:4px solid #3A5284;">
-            <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#52615C;margin-bottom:3px;">
-              <strong>🔓 ${esc(c.title)}</strong>
-              <span>فُتحت • موعدها: ${esc(c.unlockDate)}</span>
-            </div>
-            ${!hideDetails && c.body ? `<div style="font-size:10.8px;color:#2C3834;white-space:pre-line;margin-bottom:4px;">${esc(c.body)}</div>` : ''}
-            ${!hideDetails && c.reflection ? `<div style="font-size:10.5px;color:#2C416C;background:#EEF3FB !important;padding:5px 8px;border-radius:6px;"><strong>🪞 تعقيب الحاضر:</strong> ${esc(c.reflection)}</div>` : ''}
-          </div>`
-        )
-        .join('');
+      const openedCapsHtml = includeTasksAndCovenants && openedCaps.length > 0
+        ? `<div class="pdf-section">
+             <h3 class="pdf-section-title" style="color:#3A5284;">🔓 الكبسولات الزمنية المفتوحة (${openedCaps.length})</h3>
+             ${openedCaps
+               .map(
+                 (c) => `
+                 <div class="pdf-card-box" style="border-inline-start:4px solid #3A5284;">
+                   <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#52615C;margin-bottom:3px;">
+                     <strong>🔓 ${esc(c.title)}</strong>
+                     <span>موعدها: ${esc(c.unlockDate)}</span>
+                   </div>
+                   ${includeFullText && !hideSensitive && c.body ? `<div style="font-size:10.8px;color:#2C3834;white-space:pre-line;margin-bottom:4px;">${esc(c.body)}</div>` : ''}
+                   ${(includeFullText || mode === 'summary') && !hideSensitive && c.reflection ? `<div style="font-size:10.5px;color:#2C416C;background:#EEF3FB !important;padding:5px 8px;border-radius:6px;"><strong>🪞 تعقيب الحاضر:</strong> ${esc(c.reflection)}</div>` : ''}
+                 </div>`
+               )
+               .join('')}
+           </div>`
+        : '';
 
-      const sealedList = sealedCaps
-        .map((c) => `<li><strong>${esc(c.title)}</strong> — 🔒 تُفتح في ${esc(c.unlockDate)}</li>`)
-        .join('');
+      const sealedListHtml = includeTasksAndCovenants && sealedCaps.length > 0
+        ? `<div class="pdf-card-box"><strong style="font-size:11px;color:#3A5284;">🔒 كبسولات زمنية مختومة (${sealedCaps.length}):</strong><ul style="margin:4px 0 0;padding-inline-start:18px;font-size:10.5px;">${sealedCaps.map((c) => `<li><strong>${esc(c.title)}</strong> — تُفتح في ${esc(c.unlockDate)}</li>`).join('')}</ul></div>`
+        : '';
+
+      const maximsHtml = includeFullText && Array.isArray(data.customMaxims) && data.customMaxims.length > 0
+        ? `<div class="pdf-card-box"><strong style="font-size:11px;color:#3A5284;">💎 حكم وبصائر مخصّصة (${data.customMaxims.length}):</strong><ul style="margin:4px 0 0;padding-inline-start:18px;font-size:10.5px;">${data.customMaxims.map((m) => `<li>${esc(m.text || m)}${m.source ? ` <span style="color:#7B8883;">— ${esc(m.source)}</span>` : ''}</li>`).join('')}</ul></div>`
+        : '';
 
       return `
         <div class="pdf-platform-block" style="border-top-color:#3A5284;">
-          <div class="pdf-platform-header" style="background:#EDF2FA !important;color:#253860 !important;border-inline-start:5px solid #3A5284;">
-            <h2>🧭 منصة البصيرة وحفظ التجارب — دستور القواعد</h2>
-            <span>${exps.length} تجربة مقطّرة • ${lawsCount} قاعدة راسخة • ${data.capsules.length} كبسولة</span>
+          <div class="pdf-platform-header" style="background:#EEF2FA !important;color:#213458 !important;border-inline-start:5px solid #3A5284;">
+            <h2>🧭 منصة البصيرة — تقطير التجارب ودستور الحكمة</h2>
+            <span>${exps.length} تجربة • ${laws.length} قاعدة راسخة • ${data.capsules.length} كبسولة</span>
           </div>
 
-          <div class="pdf-kpi-grid" style="grid-template-columns:repeat(3,1fr);">
-            <div class="pdf-kpi indigo">
-              <div class="pdf-kpi-label">التجارب المقطّرة</div>
-              <div class="pdf-kpi-val">${exps.length}</div>
-            </div>
-            <div class="pdf-kpi success">
-              <div class="pdf-kpi-label">القواعد الراسخة 💎</div>
-              <div class="pdf-kpi-val">${lawsCount}</div>
-            </div>
-            <div class="pdf-kpi gold">
-              <div class="pdf-kpi-label">الكبسولات الزمنية</div>
-              <div class="pdf-kpi-val">${data.capsules.length}</div>
-            </div>
-          </div>
+          ${
+            includeStats
+              ? `<div class="pdf-kpi-grid">
+                   <div class="pdf-kpi indigo"><div class="pdf-kpi-label">التجارب المقطّرة</div><div class="pdf-kpi-val">${exps.length}</div></div>
+                   <div class="pdf-kpi success"><div class="pdf-kpi-label">قواعد راسخة</div><div class="pdf-kpi-val">${laws.length}</div></div>
+                   <div class="pdf-kpi gold"><div class="pdf-kpi-label">إثباتات الواقع</div><div class="pdf-kpi-val">${verCount}</div></div>
+                   <div class="pdf-kpi info"><div class="pdf-kpi-label">الكبسولات الزمنية</div><div class="pdf-kpi-val">${data.capsules.length}</div></div>
+                 </div>`
+              : ''
+          }
+
+          ${codexHtml}
 
           ${
             exps.length > 0
               ? `<div class="pdf-section">
-                   <h3 class="pdf-section-title" style="color:#3A5284;">📜 ديوان التجارب ودستور القواعد (${exps.length})</h3>
+                   <h3 class="pdf-section-title" style="color:#3A5284;">📖 ${mode === 'summary' ? 'خلاصة التجارب والقواعد' : 'ديوان التجارب المقطّرة بالكامل'} (${exps.length})</h3>
                    <table class="pdf-table">
-                     <thead>
-                       <tr>
-                         <th style="width:13%;background:#3A5284 !important;">التاريخ</th>
-                         <th style="width:55%;background:#3A5284 !important;">التجربة والبصيرة والقاعدة العملية</th>
-                         <th style="width:16%;background:#3A5284 !important;">المجال</th>
-                         <th style="width:16%;background:#3A5284 !important;">الدرجة</th>
-                       </tr>
-                     </thead>
+                     <thead><tr><th style="width:13%;background:#3A5284 !important;">التاريخ</th><th style="width:57%;background:#3A5284 !important;">التجربة والبصيرة والقاعدة</th><th style="width:15%;background:#3A5284 !important;">المجال</th><th style="width:15%;background:#3A5284 !important;">الطور</th></tr></thead>
                      <tbody>${rows}</tbody>
                    </table>
                  </div>`
-              : '<p style="font-size:11.5px;color:#5C6B66;">لا توجد تجارب مقطّرة ضمن النطاق المحدد.</p>'
+              : '<p style="font-size:11.5px;color:#5C6B66;">لا توجد تجارب مسجّلة ضمن النطاق الزمني المحدد.</p>'
           }
 
-          ${
-            openedCaps.length > 0
-              ? `<div class="pdf-section">
-                   <h3 class="pdf-section-title" style="color:#3A5284;">🔓 الكبسولات الزمنية المفتوحة (${openedCaps.length})</h3>
-                   ${openedCapsHtml}
-                 </div>`
-              : ''
-          }
-
-          ${
-            sealedCaps.length > 0
-              ? `<div class="pdf-card-box">
-                   <strong style="color:#3A5284;font-size:11px;display:block;margin-bottom:4px;">⏳ كبسولات ما زالت مختومة (${sealedCaps.length}):</strong>
-                   <ul style="margin:0;padding-inline-start:18px;font-size:10.5px;color:#52615C;">${sealedList}</ul>
-                 </div>`
-              : ''
-          }
+          ${openedCapsHtml}
+          ${sealedListHtml}
+          ${maximsHtml}
         </div>
       `;
     },

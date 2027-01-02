@@ -1283,7 +1283,7 @@
     name: 'منصة الشكر',
     subtitle: 'تقييد النعم وديوان الألطاف الإلهية',
     icon: '✨',
-    version: '1.5.0',
+    version: '1.6.0',
     accent: '#9E7027',
     accentHover: '#845B1C',
     accentDark: '#D4AE6A',
@@ -1417,11 +1417,20 @@
         if (!map[ymd]) map[ymd] = { gratitudeCount: 0, hashtags: [], timeline: [] };
         return map[ymd];
       };
+      const pickYMD = (eventDate, createdAt) => {
+        const evYMD = eventDate && /^\d{4}-\d{2}-\d{2}$/.test(String(eventDate).trim())
+          ? String(eventDate).trim()
+          : (eventDate ? core.time.toLocalYMD(new Date(eventDate)) : '');
+        const crYMD = createdAt ? core.time.toLocalYMD(new Date(createdAt)) : '';
+        if (evYMD && evYMD >= fromYMD && evYMD <= toYMD) return evYMD;
+        if (crYMD && crYMD >= fromYMD && crYMD <= toYMD) return crYMD;
+        return '';
+      };
 
       data.gratitudes.forEach((g) => {
-        const dt = new Date(g.createdAt);
-        const ymd = core.time.toLocalYMD(dt);
-        if (!ymd || ymd < fromYMD || ymd > toYMD) return;
+        const dt = new Date(g.createdAt || Date.now());
+        const ymd = pickYMD(g.date, g.createdAt);
+        if (!ymd) return;
         const slot = ensure(ymd);
         slot.gratitudeCount += 1;
         const tags = Array.isArray(g.hashtags) && g.hashtags.length ? g.hashtags : extractInlineTags(core, g.text);
@@ -1439,8 +1448,8 @@
 
       data.stories.forEach((s) => {
         const dt = core.time.parseDateSafe ? core.time.parseDateSafe(s.date || s.createdAt) : new Date(s.date || s.createdAt);
-        const ymd = s.date || core.time.toLocalYMD(dt);
-        if (!ymd || ymd < fromYMD || ymd > toYMD) return;
+        const ymd = pickYMD(s.date, s.createdAt);
+        if (!ymd) return;
         const slot = ensure(ymd);
         slot.gratitudeCount += 1;
         (s.hashtags || []).forEach((t) => slot.hashtags.push({ tag: t, kind: 'gratitude' }));
@@ -1587,18 +1596,20 @@
     getInsights(core, rangeDays) {
       const data = loadData(core);
       const cutoff = rangeDays ? Date.now() - rangeDays * 86400000 : 0;
+      const inRange = (eventDate, createdAt) => {
+        if (!cutoff) return true;
+        const evT = eventDate ? (core.time.parseDateSafe ? core.time.parseDateSafe(eventDate) : new Date(eventDate)).getTime() : 0;
+        const crT = createdAt ? new Date(createdAt).getTime() : 0;
+        return evT >= cutoff || crT >= cutoff;
+      };
 
-      const grats = cutoff
-        ? data.gratitudes.filter((g) => new Date(g.createdAt).getTime() >= cutoff)
-        : data.gratitudes;
-      const stories = cutoff
-        ? data.stories.filter((s) => (core.time.parseDateSafe ? core.time.parseDateSafe(s.date || s.createdAt) : new Date(s.date || s.createdAt)).getTime() >= cutoff)
-        : data.stories;
-
+      const grats = data.gratitudes.filter((g) => inRange(g.date, g.createdAt));
+      const stories = data.stories.filter((s) => inRange(s.date, s.createdAt));
+      const allTotal = data.gratitudes.length + data.stories.length;
       const total = grats.length + stories.length;
       const dates = [
         ...grats.map((g) => g.createdAt),
-        ...stories.map((s) => s.date || s.createdAt),
+        ...stories.map((s) => s.createdAt || s.date),
       ];
 
       const catCounts = new Map();
@@ -1611,7 +1622,11 @@
 
       const insights = [];
       if (total === 0) {
-        insights.push('ابدأ بتقييد نعمة واحدة اليوم في «منصة الشكر» — فالشكر قيد النعم ومفتاح الزيادة.');
+        insights.push(
+          allTotal > 0
+            ? `لديك ${allTotal} تقييد شكر ولطف في السجل الكلي — جدّد حضور قلبك بنعمة جديدة خلال هذه الفترة.`
+            : 'ابدأ بتقييد نعمة واحدة اليوم في «منصة الشكر» — فالشكر قيد النعم ومفتاح الزيادة.'
+        );
       } else {
         if (topCat) {
           insights.push(`أكثر أبواب النعم حضوراً في قلبك حالياً هو «${topCat.icon} ${topCat.label}» (${topCatEntry[1]} مرات).`);
@@ -1623,6 +1638,7 @@
 
       return {
         totalCount: total,
+        allTimeTotal: allTotal,
         summaryLine: `${grats.length} تقييد شكر • ${stories.length} موقف لطف`,
         activityDates: dates,
         kpis: [
@@ -1634,18 +1650,31 @@
       };
     },
 
-    getPdfSection(core, rangeDays, hideDetails) {
+    getPdfSection(core, rangeDays, hideDetails = false, opts = {}) {
       const esc = core.ui.escapeHTML;
       const data = loadData(core);
-      const cutoff = rangeDays ? Date.now() - rangeDays * 86400000 : 0;
-      const grats = cutoff
-        ? data.gratitudes.filter((g) => new Date(g.createdAt).getTime() >= cutoff)
-        : data.gratitudes;
-      const stories = cutoff
-        ? data.stories.filter((s) => (core.time.parseDateSafe ? core.time.parseDateSafe(s.date || s.createdAt) : new Date(s.date || s.createdAt)).getTime() >= cutoff)
-        : data.stories;
+      const mode = opts.mode || (hideDetails ? 'summary' : 'full');
+      const includeStats = opts.includeStats !== false;
+      const includeFullText = opts.includeFullText !== undefined ? Boolean(opts.includeFullText) : (mode === 'full' && !hideDetails);
+      const includeDailyLogs = opts.includeDailyLogs !== undefined ? Boolean(opts.includeDailyLogs) : true;
+      const hideSensitive = Boolean(opts.hideSensitive || hideDetails);
 
-      const storyRows = stories
+      const cutoff = rangeDays ? Date.now() - rangeDays * 86400000 : 0;
+      const inRange = (eventDate, createdAt) => {
+        if (!cutoff) return true;
+        const evT = eventDate ? (core.time.parseDateSafe ? core.time.parseDateSafe(eventDate) : new Date(eventDate)).getTime() : 0;
+        const crT = createdAt ? new Date(createdAt).getTime() : 0;
+        return evT >= cutoff || crT >= cutoff;
+      };
+
+      const grats = data.gratitudes.filter((g) => inRange(g.date, g.createdAt));
+      const stories = data.stories.filter((s) => inRange(s.date, s.createdAt));
+      const showStories = mode === 'summary'
+        ? [...stories].sort((a, b) => Number(b.starred) - Number(a.starred)).slice(0, 8)
+        : stories;
+      const showGrats = mode === 'summary' ? grats.slice(0, 15) : grats;
+
+      const storyRows = showStories
         .map((s) => {
           const cat = getCategoryObj(s.category);
           const tags = (s.hashtags || []).map((t) => `<span class="pdf-tag" style="background:#FAF2DF !important;color:#8F6422 !important;">#${esc(t)}</span>`).join('');
@@ -1654,8 +1683,8 @@
               <td style="white-space:nowrap;">${esc(s.date || '')}</td>
               <td>
                 <strong>${s.starred ? '⭐ ' : ''}${esc(s.title)}</strong>
-                ${!hideDetails && s.body ? `<div style="color:#465450;margin-top:3px;white-space:pre-line;">${esc(s.body)}</div>` : ''}
-                ${!hideDetails && s.lesson ? `<div style="color:#8F6422;font-size:10px;margin-top:3px;"><strong>الأثر في القلب:</strong> ${esc(s.lesson)}</div>` : ''}
+                ${includeFullText && !hideSensitive && s.body ? `<div style="color:#465450;margin-top:3px;white-space:pre-line;">${esc(s.body)}</div>` : ''}
+                ${(includeFullText || mode === 'summary') && s.lesson ? `<div style="color:#8F6422;font-size:10px;margin-top:3px;"><strong>الأثر في القلب:</strong> ${esc(s.lesson)}</div>` : ''}
                 ${tags ? `<div style="margin-top:3px;">${tags}</div>` : ''}
               </td>
               <td>${esc(cat.icon)} ${esc(cat.label)}</td>
@@ -1663,18 +1692,31 @@
         })
         .join('');
 
-      const gratRows = grats
+      const gratRows = showGrats
         .map((g) => {
           const cat = getCategoryObj(g.category);
-          const dt = new Date(g.createdAt);
+          const dt = new Date(g.createdAt || Date.now());
+          const tags = (g.hashtags || []).map((t) => `<span class="pdf-tag" style="background:#FAF2DF !important;color:#8F6422 !important;">#${esc(t)}</span>`).join('');
           return `
             <tr>
               <td style="white-space:nowrap;">${esc(core.time.formatGregorian(dt))}</td>
-              <td>${g.starred ? '⭐ ' : ''}شكراً لله على <strong>${esc(g.text)}</strong></td>
+              <td>
+                ${g.starred ? '⭐ ' : ''}شكراً لله على <strong>${esc(g.text)}</strong>
+                ${tags ? `<div style="margin-top:2px;">${tags}</div>` : ''}
+              </td>
               <td>${esc(cat.icon)} ${esc(cat.label)}</td>
             </tr>`;
         })
         .join('');
+
+      const customSpHtml = includeFullText && Array.isArray(data.customSpiritual) && data.customSpiritual.length > 0
+        ? `<div class="pdf-section pdf-card-box" style="border-inline-start:4px solid #9E7027;">
+             <h3 class="pdf-section-title" style="color:#9E7027;">📚 مقتبسات الشكر المخصّصة (${data.customSpiritual.length})</h3>
+             <ul style="margin:0;padding-inline-start:18px;font-size:10.5px;color:#2C3834;">
+               ${data.customSpiritual.map((q) => `<li style="margin-bottom:4px;"><strong>${esc(q.text)}</strong>${q.source ? ` <span style="color:#7B8883;">— ${esc(q.source)}</span>` : ''}</li>`).join('')}
+             </ul>
+           </div>`
+        : '';
 
       return `
         <div class="pdf-platform-block" style="border-top-color:#9E7027;">
@@ -1683,33 +1725,22 @@
             <span>${grats.length} تقييد شكر • ${stories.length} موقف لطف • عدّاد الحمد ${data.hamd.count || 0}</span>
           </div>
 
-          <div class="pdf-kpi-grid" style="grid-template-columns:repeat(3,1fr);">
-            <div class="pdf-kpi gold">
-              <div class="pdf-kpi-label">نبضات «شكراً لله على...»</div>
-              <div class="pdf-kpi-val">${grats.length}</div>
-            </div>
-            <div class="pdf-kpi success">
-              <div class="pdf-kpi-label">مواقف اللطف الموثّقة</div>
-              <div class="pdf-kpi-val">${stories.length}</div>
-            </div>
-            <div class="pdf-kpi info">
-              <div class="pdf-kpi-label">عدّاد الحمد</div>
-              <div class="pdf-kpi-val">${data.hamd.count || 0}</div>
-            </div>
-          </div>
+          ${
+            includeStats
+              ? `<div class="pdf-kpi-grid" style="grid-template-columns:repeat(3,1fr);">
+                   <div class="pdf-kpi gold"><div class="pdf-kpi-label">نبضات «شكراً لله على...»</div><div class="pdf-kpi-val">${grats.length}</div></div>
+                   <div class="pdf-kpi success"><div class="pdf-kpi-label">مواقف اللطف الموثّقة</div><div class="pdf-kpi-val">${stories.length}</div></div>
+                   <div class="pdf-kpi info"><div class="pdf-kpi-label">عدّاد الحمد</div><div class="pdf-kpi-val">${data.hamd.count || 0}</div></div>
+                 </div>`
+              : ''
+          }
 
           ${
-            stories.length > 0
+            showStories.length > 0
               ? `<div class="pdf-section">
-                   <h3 class="pdf-section-title" style="color:#9E7027;">📜 ديوان الألطاف الإلهية (${stories.length})</h3>
+                   <h3 class="pdf-section-title" style="color:#9E7027;">📜 ديوان الألطاف الإلهية (${showStories.length}${showStories.length < stories.length ? ` من ${stories.length}` : ''})</h3>
                    <table class="pdf-table">
-                     <thead>
-                       <tr>
-                         <th style="width:15%;background:#9E7027 !important;">التاريخ</th>
-                         <th style="width:65%;background:#9E7027 !important;">الموقف والأثر</th>
-                         <th style="width:20%;background:#9E7027 !important;">باب النعمة</th>
-                       </tr>
-                     </thead>
+                     <thead><tr><th style="width:14%;background:#9E7027 !important;">التاريخ</th><th style="width:68%;background:#9E7027 !important;">الموقف والأثر في القلب</th><th style="width:18%;background:#9E7027 !important;">الباب</th></tr></thead>
                      <tbody>${storyRows}</tbody>
                    </table>
                  </div>`
@@ -1717,24 +1748,19 @@
           }
 
           ${
-            grats.length > 0
+            includeDailyLogs && showGrats.length > 0
               ? `<div class="pdf-section">
-                   <h3 class="pdf-section-title" style="color:#9E7027;">🤲 سجل «شكراً لله على...» الكامل (${grats.length})</h3>
+                   <h3 class="pdf-section-title" style="color:#9E7027;">✨ تقييدات «شكراً لله على...» (${showGrats.length}${showGrats.length < grats.length ? ` من ${grats.length}` : ''})</h3>
                    <table class="pdf-table">
-                     <thead>
-                       <tr>
-                         <th style="width:18%;background:#9E7027 !important;">التاريخ</th>
-                         <th style="width:62%;background:#9E7027 !important;">النعمة المقيّدة</th>
-                         <th style="width:20%;background:#9E7027 !important;">الباب</th>
-                       </tr>
-                     </thead>
+                     <thead><tr><th style="width:16%;background:#9E7027 !important;">التاريخ</th><th style="width:66%;background:#9E7027 !important;">النعمة</th><th style="width:18%;background:#9E7027 !important;">الباب</th></tr></thead>
                      <tbody>${gratRows}</tbody>
                    </table>
                  </div>`
-              : stories.length === 0
-              ? '<p style="font-size:11.5px;color:#5C6B66;">لا توجد قيود في منصة الشكر ضمن النطاق المحدد.</p>'
               : ''
           }
+
+          ${customSpHtml}
+          ${stories.length === 0 && grats.length === 0 ? '<p style="font-size:11.5px;color:#5C6B66;">لا توجد تقييدات شكر ضمن النطاق الزمني المحدد.</p>' : ''}
         </div>
       `;
     },
