@@ -1739,6 +1739,10 @@
       `;
     },
 
+    flushBeforeSync() {
+      scheduleStoryAutoSave(true);
+    },
+
     mount(container, core) {
       _host = container;
       _core = core;

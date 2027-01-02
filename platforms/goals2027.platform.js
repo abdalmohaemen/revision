@@ -1,5 +1,5 @@
 /**
- * goals2027.platform.js — «منصة أهداف 2027» (v1.3.0)
+ * goals2027.platform.js — «منصة أهداف 2027» (v1.5.0)
  * - واجهة فائقة النظافة: الأهداف في أعلى الشاشة مباشرةً + السؤال اليومي التفاعلي + «☑️ مهمات اليوم»
  * - إدخال يدوي سريع للوقت (بلا أي مؤقتات/جلسات تركيز مشتّتة)
  * - أهداف فرعية احترافية داخل كل هدف رئيسي بمدى زمني حتى 60 ساعة مع محرر كامل وشريط تقدم لكل هدف فرعي
@@ -306,10 +306,12 @@
   // حالة «☑️ مهمات اليوم» (بديل مؤقت التركيز على شاشة اليوم)
   let _todayTaskGoalId = '';
   let _todayTaskStar = false;
+  let _todayTaskOptsOpen = false;
   let _editingTodayTaskId = null;
+  let _subgoalQuickMetaOpen = false;
 
   // حالة بطاقة «أنجزت إيه النهاردة؟» التفاعلية
-  let _checkinDisplay = 'auto'; // 'auto' | 'open' | 'minimized'
+  let _checkinDisplay = 'minimized'; // 'open' | 'minimized'
   let _checkinStep = 'ask'; // 'ask' | 'work' | 'waste' | 'other' | 'done'
   let _ciGoalId = '';
   let _ciTaskId = '';
@@ -365,10 +367,10 @@
 
     _core.ui.setBottomNav(
       [
-        { id: 'today', icon: '🎯', label: 'اليوم', active: _activeTab === 'today' },
-        { id: 'goals', icon: '🏔️', label: 'الأهداف', badge: activeGoalsCount || '', active: _activeTab === 'goals' },
-        { id: 'diary', icon: '📓', label: 'يومياتي', badge: todayStats.logs.length || '', active: _activeTab === 'diary' },
-        { id: 'tracking', icon: '📈', label: 'التتبّع', active: _activeTab === 'tracking' },
+        { id: 'today', icon: '◎', label: 'اليوم', active: _activeTab === 'today' },
+        { id: 'goals', icon: '△', label: 'الأهداف', badge: activeGoalsCount || '', active: _activeTab === 'goals' },
+        { id: 'diary', icon: '≡', label: 'يومياتي', badge: todayStats.logs.length || '', active: _activeTab === 'diary' },
+        { id: 'tracking', icon: '↗', label: 'التتبّع', active: _activeTab === 'tracking' },
       ],
       (tabId) => {
         _activeTab = tabId;
@@ -378,10 +380,10 @@
 
     _core.ui.setFab(
       _activeTab === 'goals'
-        ? { icon: '+', label: 'هدف جديد', onClick: () => openGoalForm() }
+        ? { icon: '+', label: 'هدف', onClick: () => openGoalForm() }
         : {
             icon: '+',
-            label: 'أنجزت إيه؟',
+            label: 'تسجيل',
             onClick: () => {
               if (_activeTab !== 'today') _activeTab = 'today';
               _checkinDisplay = 'open';
@@ -844,7 +846,7 @@
     if (listEl) listEl.innerHTML = buildGoalTasksHTML(goal);
     if (progTxt) progTxt.textContent = `${stats.progress}%`;
     if (progBar) progBar.style.width = `${stats.progress}%`;
-    if (taskCountEl) taskCountEl.textContent = `${stats.doneTasks}/${stats.tasksCount} هدف فرعي`;
+    if (taskCountEl) taskCountEl.textContent = `${stats.doneTasks}/${stats.tasksCount}`;
   }
 
   function patchTodayTasksCardOnly() {
@@ -853,13 +855,15 @@
     const listEl = _host.querySelector('#g27-today-tasks-list');
     const badgeEl = _host.querySelector('#g27-today-tasks-badge');
     const fillEl = _host.querySelector('#g27-today-tasks-fill');
+    const trackEl = _host.querySelector('#g27-today-tasks-track');
     const tasks = getTodayTasksForDate(todayYMD);
     const done = tasks.filter((t) => t.done).length;
     const pct = tasks.length > 0 ? Math.round((done / tasks.length) * 100) : 0;
 
     if (listEl) listEl.innerHTML = buildTodayTasksListHTML(todayYMD);
-    if (badgeEl) badgeEl.textContent = `${done}/${tasks.length}`;
+    if (badgeEl) { badgeEl.textContent = tasks.length > 0 ? `${done}/${tasks.length}` : ''; badgeEl.classList.toggle('hidden', tasks.length === 0); }
     if (fillEl) fillEl.style.width = `${pct}%`;
+    if (trackEl) trackEl.classList.toggle('hidden', tasks.length === 0);
   }
 
   function patchDiaryComposerTaskSelect() {
@@ -984,7 +988,7 @@
     const esc = _core.ui.escapeHTML;
     const tasks = getTodayTasksForDate(todayYMD);
     if (tasks.length === 0) {
-      return `<div class="text-xs text-muted" style="text-align:center;padding:0.65rem 0.4rem;">لا توجد مهام لليوم بعد — اكتب أهم 2–3 مهام تريد إنجازها اليوم.</div>`;
+      return `<div class="g27-tt-empty"><span class="g27-empty-glyph" aria-hidden="true">✓</span><span>يومك فارغ ومنظّم — أضف أهم خطوات اليوم</span></div>`;
     }
 
     return tasks
@@ -999,16 +1003,16 @@
             </form>`;
         }
         return `
-          <div class="g27-task-row ${t.done ? 'done' : ''} ${t.priority ? 'is-priority' : ''}">
-            <button type="button" class="todo-check" data-g27-tt-toggle="${esc(t.id)}" aria-label="إنجاز المهمة">${t.done ? '✓' : ''}</button>
-            <div class="g27-task-body">
-              <div class="todo-text">${t.priority ? '⭐ ' : ''}${esc(t.text)}</div>
-              ${linkedGoal ? `<div class="g27-task-meta"><span class="badge badge-neutral" style="padding:0.05rem 0.45rem;">${getPillarObj(linkedGoal.pillar).icon} ${esc(linkedGoal.title)}</span></div>` : ''}
+          <div class="g27-tt-row ${t.done ? 'done' : ''} ${t.priority ? 'is-priority' : ''}">
+            <button type="button" class="g27-check" data-g27-tt-toggle="${esc(t.id)}" aria-label="إنجاز المهمة">${t.done ? '✓' : ''}</button>
+            <div class="g27-tt-body">
+              <div class="g27-tt-text">${t.priority ? '<span class="g27-prio-dot" title="أولوية"></span>' : ''}${esc(t.text)}</div>
+              ${linkedGoal ? `<div class="g27-tt-goal-tag">${esc(linkedGoal.title)}</div>` : ''}
             </div>
-            <div class="flex-row" style="gap:0.18rem;flex-shrink:0;">
-              <button type="button" class="btn btn-sm btn-ghost" data-g27-tt-log="${esc(t.id)}" title="سجّل وقت هذه المهمة في يومياتك" style="padding:0.15rem 0.38rem;min-height:28px;">⚡</button>
-              <button type="button" class="btn btn-sm btn-ghost" data-g27-tt-edit="${esc(t.id)}" title="تعديل المهمة" style="padding:0.15rem 0.38rem;min-height:28px;">✏️</button>
-              <button type="button" class="todo-del-btn" data-g27-tt-del="${esc(t.id)}" aria-label="حذف">✕</button>
+            <div class="g27-row-actions">
+              <button type="button" class="g27-icon-act" data-g27-tt-log="${esc(t.id)}" title="تسجيل وقتها في يومياتك">↗</button>
+              <button type="button" class="g27-icon-act" data-g27-tt-edit="${esc(t.id)}" title="تعديل">✎</button>
+              <button type="button" class="g27-icon-act danger" data-g27-tt-del="${esc(t.id)}" aria-label="حذف">✕</button>
             </div>
           </div>`;
       })
@@ -1021,78 +1025,84 @@
     const done = tasks.filter((t) => t.done).length;
     const pct = tasks.length > 0 ? Math.round((done / tasks.length) * 100) : 0;
     const pastUnfinished = getUnfinishedPastTodayTasks(todayYMD);
+    const hasMetaActive = Boolean(_todayTaskStar || _todayTaskGoalId);
 
     return `
-      <section class="card g27-today-tasks-card">
-        <div class="flex-between" style="margin-bottom:0.55rem;">
+      <section class="g27-panel g27-today-tasks-card">
+        <div class="g27-panel-head">
           <div class="flex-row" style="gap:0.45rem;">
-            <strong style="font-size:var(--text-base);">☑️ مهمات اليوم</strong>
-            <span id="g27-today-tasks-badge" class="g27-pct-pill">${done}/${tasks.length}</span>
+            <h2 class="g27-sec-title">مهمات اليوم</h2>
+            <span id="g27-today-tasks-badge" class="g27-count-pill g27-mono ${tasks.length === 0 ? 'hidden' : ''}">${tasks.length > 0 ? `${done}/${tasks.length}` : ''}</span>
           </div>
           ${
             pastUnfinished.length > 0
-              ? `<button type="button" id="g27-tt-carryover-btn" class="choice-pill" title="ترحيل المهام غير المكتملة من أيام سابقة إلى اليوم">↻ ترحيل ${pastUnfinished.length} من الأمس</button>`
-              : '<span class="text-xs text-muted">خطواتك العملية اليوم</span>'
-          }
-        </div>
-
-        <div class="g27-clean-track" style="margin-bottom:0.65rem;">
-          <div id="g27-today-tasks-fill" class="g27-clean-fill" style="width:${pct}%;"></div>
-        </div>
-
-        <form id="g27-add-today-task-form" class="stack" style="gap:0.42rem;margin-bottom:0.65rem;">
-          <div class="todo-add-row">
-            <input type="text" id="g27-tt-input" class="input" placeholder="+ أضف مهمة لليوم..." autocomplete="off" />
-            <button type="button" id="g27-tt-star-btn" class="btn btn-sm ${_todayTaskStar ? 'btn-gold' : 'btn-secondary'}" title="مهمة ذات أولوية">⭐</button>
-            <button type="submit" class="btn btn-primary">إضافة</button>
-          </div>
-          ${
-            activeGoals.length > 0
-              ? `<select id="g27-tt-goal-select" class="select" style="min-height:34px;padding:0.25rem 0.6rem;font-size:var(--text-xs);">
-                   <option value="">ربط المهمة بهدف من أهداف 2027 (اختياري)</option>
-                   ${activeGoals.map((g) => `<option value="${esc(g.id)}" ${_todayTaskGoalId === g.id ? 'selected' : ''}>${getPillarObj(g.pillar).icon} ${esc(g.title)}</option>`).join('')}
-                 </select>`
+              ? `<button type="button" id="g27-tt-carryover-btn" class="g27-ghost-link" title="ترحيل المهام غير المكتملة من أيام سابقة إلى اليوم">↻ ترحيل ${pastUnfinished.length} من الأمس</button>`
               : ''
           }
+        </div>
+
+        <div id="g27-today-tasks-track" class="g27-thin-track ${tasks.length === 0 ? 'hidden' : ''}">
+          <div id="g27-today-tasks-fill" class="g27-thin-fill" style="width:${pct}%;"></div>
+        </div>
+
+        <form id="g27-add-today-task-form" class="g27-tt-form">
+          <div class="g27-inline-capture">
+            <input type="text" id="g27-tt-input" class="g27-inline-input" placeholder="+ مهمة جديدة لليوم..." autocomplete="off" />
+            <button type="button" id="g27-tt-opts-toggle" class="g27-inline-opt-btn ${_todayTaskOptsOpen || hasMetaActive ? 'active' : ''}" title="أولوية أو ربط بهدف">⋯</button>
+            <button type="submit" class="g27-inline-submit">إضافة</button>
+          </div>
+          <div id="g27-tt-opts-drawer" class="g27-tt-opts-drawer ${_todayTaskOptsOpen ? '' : 'hidden'}">
+            <button type="button" id="g27-tt-star-btn" class="g27-chip-toggle ${_todayTaskStar ? 'active' : ''}">★ أولوية</button>
+            ${
+              activeGoals.length > 0
+                ? `<select id="g27-tt-goal-select" class="select g27-compact-select">
+                     <option value="">بدون ربط بهدف</option>
+                     ${activeGoals.map((g) => `<option value="${esc(g.id)}" ${_todayTaskGoalId === g.id ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}
+                   </select>`
+                : ''
+            }
+          </div>
         </form>
 
-        <div id="g27-today-tasks-list" class="stack" style="gap:0.42rem;">${buildTodayTasksListHTML(todayYMD)}</div>
+        <div id="g27-today-tasks-list" class="g27-tt-list">${buildTodayTasksListHTML(todayYMD)}</div>
       </section>`;
   }
 
   /* ========================================================================
-     بطاقة الهدف + الأهداف الفرعية (حتى 60 ساعة) + صفحات التفاصيل والنماذج
+     بطاقة الهدف الاحترافية المينيمالستيك (رقم + عنوان + نسبة هادئة فقط — التفاصيل عند الضغط)
      ======================================================================== */
-  function renderGoalCard(g) {
+  function renderGoalCard(g, idx = 0) {
     const esc = _core.ui.escapeHTML;
-    const pil = getPillarObj(g.pillar);
     const st = computeGoalStats(g, _data.logs);
-    const statusCls = g.status === 'completed' ? 'badge-repented' : g.status === 'paused' ? 'badge-neutral' : 'badge-reviewing';
-    const statusTxt = g.status === 'completed' ? '✓ مكتمل' : g.status === 'paused' ? 'مؤجّل' : getQuarterLabel(g.quarter);
+    const num = String(idx + 1).padStart(2, '0');
+    const r = 19;
+    const circ = (2 * Math.PI * r).toFixed(2);
+    const offset = ((1 - Math.min(100, Math.max(0, st.progress)) / 100) * Number(circ)).toFixed(2);
 
     return `
-      <article class="g27-goal-card ${g.status === 'completed' ? 'is-completed' : ''}" data-g27-open-goal="${esc(g.id)}" role="button" tabindex="0">
-        <div class="flex-between" style="margin-bottom:0.35rem;gap:0.4rem;">
-          <div class="flex-row" style="gap:0.3rem;">
-            <span class="badge badge-neutral">${pil.icon} ${esc(pil.label)}</span>
-            <span class="badge ${statusCls}">${esc(statusTxt)}</span>
-          </div>
-          <div class="flex-row" style="gap:0.3rem;">
-            <span class="g27-pct-pill">${st.progress}%</span>
-            <button type="button" class="g27-quick-log-icon" data-g27-ci-from-goal="${esc(g.id)}" title="سجّل إنجاز اليوم على هذا الهدف">⚡</button>
+      <article class="g27-goal-card ${g.status === 'completed' ? 'is-completed' : ''} ${g.pinned ? 'is-pinned' : ''}" data-g27-open-goal="${esc(g.id)}" role="button" tabindex="0">
+        <div class="g27-goal-aura" aria-hidden="true"></div>
+        <div class="g27-goal-top">
+          <span class="g27-goal-index-pill">
+            <span class="g27-goal-dot" aria-hidden="true"></span>
+            <span class="g27-mono">${num}</span>
+          </span>
+          <div class="g27-ring-wrap" aria-label="نسبة الإنجاز ${st.progress}%">
+            <svg class="g27-ring-svg" viewBox="0 0 46 46" aria-hidden="true">
+              <circle class="g27-ring-track" cx="23" cy="23" r="${r}"></circle>
+              <circle class="g27-ring-fill" cx="23" cy="23" r="${r}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"></circle>
+            </svg>
+            <span class="g27-ring-label g27-mono">${st.progress}%</span>
           </div>
         </div>
 
-        <h3 class="g27-goal-title">${g.pinned ? '📌 ' : ''}${esc(g.title)}</h3>
-        ${g.why ? `<p class="g27-goal-why">${esc(g.why)}</p>` : ''}
+        <h3 class="g27-goal-title">${esc(g.title)}</h3>
 
-        <div class="g27-clean-track" style="margin:0.55rem 0 0.45rem;">
-          <div class="g27-clean-fill" style="width:${st.progress}%;"></div>
-        </div>
-
-        <div class="flex-between text-xs text-muted">
-          <span>☑️ ${st.doneTasks}/${st.tasksCount} هدف فرعي • ⏱️ ${formatMinutes(st.loggedMinutes)}${g.targetHours ? ` / ${g.targetHours} س` : ''}</span>
-          <span style="color:var(--accent-primary);font-weight:700;">الخطة والأهداف الفرعية ←</span>
+        <div class="g27-goal-foot">
+          <div class="g27-goal-bar-track">
+            <div class="g27-goal-bar-fill" style="width:${st.progress}%;"></div>
+          </div>
+          <span class="g27-goal-enter-btn" aria-hidden="true">←</span>
         </div>
       </article>`;
   }
@@ -1101,45 +1111,43 @@
     const esc = _core.ui.escapeHTML;
     const tasks = Array.isArray(goal.tasks) ? goal.tasks : [];
     if (tasks.length === 0) {
-      return `<div class="empty-state" style="padding:1.4rem 1rem;">
-        <p class="text-sm text-secondary" style="margin:0;">لا توجد أهداف فرعية مضافة بعد — قسّم هدفك الرئيسي إلى أهداف فرعية واضحة (حتى 60 ساعة لكل هدف فرعي).</p>
-      </div>`;
+      return `<div class="g27-tt-empty">لا توجد أهداف فرعية بعد — قسّم هدفك إلى خطوات واضحة (حتى 60 ساعة لكل هدف فرعي).</div>`;
     }
     return tasks
       .map((t) => {
         const mins = computeTaskMinutes(goal.id, t.id, _data.logs);
         const est = Number(t.estMinutes || 0);
         const pct = t.done ? 100 : est > 0 ? Math.min(100, Math.round((mins / est) * 100)) : 0;
-        const prioBadge =
+        const prioTxt =
           t.priority === 'high'
-            ? '<span class="badge badge-pending" style="padding:0.05rem 0.42rem;">أولوية قصوى</span>'
+            ? '<span class="g27-meta-tag danger">أولوية قصوى</span>'
             : t.priority === 'medium'
-            ? '<span class="badge badge-gold" style="padding:0.05rem 0.42rem;">مهم</span>'
+            ? '<span class="g27-meta-tag gold">مهم</span>'
             : '';
 
         return `
-          <div class="g27-task-row ${t.done ? 'done' : ''}">
-            <button type="button" class="todo-check" data-g27-toggle-task="${esc(t.id)}" aria-label="تبديل حالة الهدف الفرعي">${t.done ? '✓' : ''}</button>
+          <div class="g27-sub-row ${t.done ? 'done' : ''}">
+            <button type="button" class="g27-check" data-g27-toggle-task="${esc(t.id)}" aria-label="تبديل حالة الهدف الفرعي">${t.done ? '✓' : ''}</button>
             <div class="g27-task-body">
-              <div class="todo-text" style="font-weight:600;">${esc(t.text)}</div>
-              ${t.notes ? `<div class="text-xs text-secondary" style="white-space:pre-line;">${esc(t.notes)}</div>` : ''}
+              <div class="g27-tt-text" style="font-weight:600;">${esc(t.text)}</div>
+              ${t.notes ? `<div class="text-xs text-secondary" style="white-space:pre-line;line-height:1.55;">${esc(t.notes)}</div>` : ''}
               <div class="g27-task-meta">
-                ${prioBadge}
-                ${t.phase ? `<span class="badge badge-neutral" style="padding:0.05rem 0.45rem;">${esc(t.phase)}</span>` : ''}
-                ${est > 0 ? `<span>⏱️ المقدّر: <strong>${formatMinutes(est)}</strong></span>` : ''}
-                ${mins > 0 ? `<span style="color:var(--accent-primary);font-weight:700;">المُنجز: ${formatMinutes(mins)}${est > 0 ? ` (${pct}%)` : ''}</span>` : ''}
-                ${t.deadline ? `<span>📅 ${esc(t.deadline)}</span>` : ''}
+                ${prioTxt}
+                ${t.phase ? `<span class="g27-meta-tag">${esc(t.phase)}</span>` : ''}
+                ${est > 0 ? `<span class="g27-mono">المقدّر: ${formatMinutes(est)}</span>` : ''}
+                ${mins > 0 ? `<span class="g27-mono" style="color:var(--accent-primary);font-weight:700;">المُنجز: ${formatMinutes(mins)}${est > 0 ? ` (${pct}%)` : ''}</span>` : ''}
+                ${t.deadline ? `<span class="g27-mono">${esc(t.deadline)}</span>` : ''}
               </div>
               ${
                 est > 0
-                  ? `<div class="g27-clean-track" style="height:5px;margin-top:0.2rem;"><div class="g27-clean-fill" style="width:${pct}%;"></div></div>`
+                  ? `<div class="g27-thin-track" style="margin-top:0.35rem;"><div class="g27-thin-fill" style="width:${pct}%;"></div></div>`
                   : ''
               }
             </div>
-            <div class="flex-row" style="gap:0.18rem;flex-shrink:0;">
-              <button type="button" class="btn btn-sm btn-ghost" data-g27-edit-task="${esc(t.id)}" title="تعديل الهدف الفرعي" style="padding:0.15rem 0.4rem;min-height:28px;">✏️</button>
-              <button type="button" class="btn btn-sm btn-ghost" data-g27-log-this-task="${esc(t.id)}" title="سجّل وقت عملك اليوم على هذا الهدف الفرعي" style="padding:0.15rem 0.4rem;min-height:28px;">⚡</button>
-              <button type="button" class="todo-del-btn" data-g27-del-task="${esc(t.id)}" aria-label="حذف الهدف الفرعي">✕</button>
+            <div class="g27-row-actions">
+              <button type="button" class="g27-icon-act" data-g27-edit-task="${esc(t.id)}" title="تعديل الهدف الفرعي">✎</button>
+              <button type="button" class="g27-icon-act" data-g27-log-this-task="${esc(t.id)}" title="تسجيل وقت عمل">↗</button>
+              <button type="button" class="g27-icon-act danger" data-g27-del-task="${esc(t.id)}" aria-label="حذف الهدف الفرعي">✕</button>
             </div>
           </div>`;
       })
@@ -1163,42 +1171,45 @@
               <h2 class="subpage-title">${esc(goal.title)}</h2>
               <span id="g27-plan-autosave" class="autosave-pill hidden">✓ حُفظت الخطة</span>
             </div>
-            <span class="subpage-subtitle">${pil.icon} ${esc(pil.label)} • ${esc(getQuarterLabel(goal.quarter))}${goal.deadline ? ` • حتى ${esc(goal.deadline)}` : ''}</span>
+            <span class="subpage-subtitle">${esc(pil.label)} · ${esc(getQuarterLabel(goal.quarter))}${goal.deadline ? ` · حتى ${esc(goal.deadline)}` : ''}</span>
           </div>
         </div>
         <button type="button" id="g27-detail-edit-meta" class="btn btn-sm btn-secondary">تعديل</button>
       </div>
 
-      <div class="workspace-narrow stack">
-        <div class="g27-detail-hero">
-          <div class="flex-between">
+      <div class="workspace-narrow stack" style="gap:0.85rem;">
+        <div class="g27-detail-hero-card">
+          <div class="g27-detail-hero-glow" aria-hidden="true"></div>
+          <div class="flex-between" style="align-items:center;gap:0.75rem;position:relative;z-index:1;">
             <div>
-              <div style="font-size:var(--text-xs);opacity:0.85;">نسبة إنجاز الهدف</div>
-              <div id="g27-detail-prog-text" style="font-family:var(--font-mono);font-size:1.75rem;font-weight:800;line-height:1.15;">${st.progress}%</div>
+              <div class="g27-hero-kicker">نسبة الإنجاز</div>
+              <div id="g27-detail-prog-text" class="g27-hero-pct g27-mono">${st.progress}%</div>
             </div>
             <div style="text-align:left;">
-              <div style="font-size:var(--text-xs);opacity:0.85;">الوقت المستثمر فعلياً</div>
-              <div style="font-family:var(--font-mono);font-size:1.15rem;font-weight:700;">${formatMinutes(st.loggedMinutes)}${goal.targetHours ? ` / ${goal.targetHours} س` : ''}</div>
+              <div class="g27-hero-kicker">الوقت المستثمر</div>
+              <div class="g27-hero-time g27-mono">${formatMinutes(st.loggedMinutes)}${goal.targetHours ? ` <span class="g27-hero-time-sub">/ ${goal.targetHours} س</span>` : ''}</div>
             </div>
           </div>
-          <div class="g27-hero-track">
-            <div id="g27-detail-prog-fill" class="g27-hero-fill" style="width:${st.progress}%;"></div>
+
+          <div class="g27-hero-bar-track" style="position:relative;z-index:1;">
+            <div id="g27-detail-prog-fill" class="g27-hero-bar-fill" style="width:${st.progress}%;"></div>
           </div>
-          <div class="flex-between" style="gap:0.5rem;">
-            <div class="flex-row" style="gap:0.35rem;">
-              <button type="button" class="g27-hero-pill ${goal.status === 'active' ? 'active' : ''}" data-g27-goal-status="active">نشط</button>
-              <button type="button" class="g27-hero-pill ${goal.status === 'completed' ? 'active' : ''}" data-g27-goal-status="completed">✓ مكتمل</button>
-              <button type="button" class="g27-hero-pill ${goal.status === 'paused' ? 'active' : ''}" data-g27-goal-status="paused">مؤجّل</button>
+
+          <div class="flex-between" style="gap:0.5rem;flex-wrap:wrap;position:relative;z-index:1;">
+            <div class="g27-hero-seg">
+              <button type="button" class="g27-hero-seg-btn ${goal.status === 'active' ? 'active' : ''}" data-g27-goal-status="active">نشط</button>
+              <button type="button" class="g27-hero-seg-btn ${goal.status === 'completed' ? 'active' : ''}" data-g27-goal-status="completed">مكتمل</button>
+              <button type="button" class="g27-hero-seg-btn ${goal.status === 'paused' ? 'active' : ''}" data-g27-goal-status="paused">مؤجّل</button>
             </div>
-            <button type="button" id="g27-detail-quick-log" class="g27-hero-cta">⚡ سجّل عمل اليوم</button>
+            <button type="button" id="g27-detail-quick-log" class="g27-hero-action-btn">+ تسجيل عمل</button>
           </div>
         </div>
 
         ${
           goal.why
-            ? `<div class="card card-soft" style="padding:0.85rem 1rem;border-inline-start:3px solid var(--accent-primary);">
-                 <div class="text-xs text-muted" style="font-weight:700;margin-bottom:0.2rem;">لماذا هذا الهدف مهم في 2027؟</div>
-                 <p class="text-sm" style="margin:0;">${esc(goal.why)}</p>
+            ? `<div class="g27-why-note">
+                 <div class="text-xs text-muted" style="margin-bottom:0.2rem;">الدافع</div>
+                 <p class="text-sm" style="margin:0;line-height:1.65;">${esc(goal.why)}</p>
                </div>`
             : ''
         }
@@ -1206,57 +1217,59 @@
         ${(() => {
           const law = _core.intents?.query ? _core.intents.query('basira', 'matchingLaws', { text: `${goal.title} ${goal.why}` }) : null;
           if (!law) return '';
-          return `<div class="basira-compass-strip">
+          return `<div class="g27-panel flex-between" style="padding:0.75rem 0.95rem;border-inline-start:2px solid #3A5284;">
             <div style="min-width:0;flex:1;">
-              <div class="text-xs" style="font-weight:700;color:#3A5284;">🧭 من دستور البصيرة:</div>
+              <div class="text-xs text-muted">من دستور البصيرة</div>
               <div class="text-sm" style="font-family:var(--font-serif);line-height:1.6;">«${esc(law.insight || law.title)}»</div>
             </div>
             <button type="button" class="btn btn-sm btn-ghost" data-open-link-platform="basira" data-open-link-type="experience" data-open-link-id="${esc(law.id)}">فتح ←</button>
           </div>`;
         })()}
 
-        <!-- الأهداف الفرعية والمهام (حتى 60 ساعة + تعديل احترافي لكل هدف فرعي) -->
-        <div class="section-card">
-          <div class="section-card-head">
-            <span class="section-card-label"><span class="section-icon">☑️</span> الأهداف الفرعية والمهام</span>
-            <div class="flex-row" style="gap:0.35rem;">
-              <span id="g27-detail-tasks-badge" class="badge badge-neutral">${st.doneTasks}/${st.tasksCount} هدف فرعي</span>
-              <button type="button" id="g27-open-new-subgoal-btn" class="btn btn-sm btn-secondary">+ تفصيلي</button>
+        <!-- الأهداف الفرعية والمهام (حتى 60 ساعة) -->
+        <div class="g27-panel stack" style="gap:0.7rem;">
+          <div class="g27-panel-head">
+            <div class="flex-row" style="gap:0.45rem;">
+              <h3 class="g27-sec-title">الأهداف الفرعية</h3>
+              <span id="g27-detail-tasks-badge" class="g27-count-mono">${st.doneTasks}/${st.tasksCount}</span>
             </div>
+            <button type="button" id="g27-open-new-subgoal-btn" class="g27-ghost-link">+ تفصيلي</button>
           </div>
 
-          <form id="g27-add-task-form" class="stack" style="gap:0.5rem;">
-            <div class="todo-add-row">
-              <input type="text" id="g27-new-task-input" class="input" placeholder="+ أضف هدفاً فرعياً أو مهمة واضحة..." autocomplete="off" />
-              <button type="submit" class="btn btn-primary">إضافة</button>
+          <form id="g27-add-task-form" class="g27-tt-form">
+            <div class="g27-inline-capture">
+              <input type="text" id="g27-new-task-input" class="g27-inline-input" placeholder="+ أضف هدفاً فرعياً..." autocomplete="off" />
+              <button type="button" id="g27-sg-meta-toggle" class="g27-inline-opt-btn ${_subgoalQuickMetaOpen ? 'active' : ''}" title="تحديد المرحلة والوقت">⋯</button>
+              <button type="submit" class="g27-inline-submit">إضافة</button>
             </div>
-            <div class="flex-row" style="gap:0.42rem;">
-              <input type="text" id="g27-new-task-phase" class="input" style="flex:1;min-width:120px;min-height:36px;padding:0.35rem 0.65rem;font-size:var(--text-xs);" placeholder="المرحلة (اختياري)" />
-              <input type="number" id="g27-new-task-est-hours" class="input" style="width:98px;min-height:36px;padding:0.35rem 0.55rem;font-size:var(--text-xs);" min="0" max="${MAX_SUBGOAL_HOURS}" step="0.5" placeholder="ساعات (0-60)" />
-              <input type="number" id="g27-new-task-est-mins" class="input" style="width:86px;min-height:36px;padding:0.35rem 0.55rem;font-size:var(--text-xs);" min="0" max="59" placeholder="دقائق" />
+            <div id="g27-sg-meta-drawer" class="g27-tt-opts-drawer ${_subgoalQuickMetaOpen ? '' : 'hidden'}">
+              <input type="text" id="g27-new-task-phase" class="input" style="flex:1;min-width:110px;min-height:34px;padding:0.25rem 0.55rem;font-size:var(--text-xs);" placeholder="المرحلة (اختياري)" />
+              <input type="number" id="g27-new-task-est-hours" class="input" style="width:92px;min-height:34px;padding:0.25rem 0.5rem;font-size:var(--text-xs);" min="0" max="${MAX_SUBGOAL_HOURS}" step="0.5" placeholder="ساعات (0-60)" />
+              <input type="number" id="g27-new-task-est-mins" class="input" style="width:76px;min-height:34px;padding:0.25rem 0.5rem;font-size:var(--text-xs);" min="0" max="59" placeholder="دقائق" />
             </div>
           </form>
 
-          <div id="g27-detail-tasks-list" class="stack" style="gap:0.48rem;">${buildGoalTasksHTML(goal)}</div>
+          <div id="g27-detail-tasks-list" class="g27-tt-list">${buildGoalTasksHTML(goal)}</div>
         </div>
 
-        <div class="section-card">
-          <div class="section-card-head">
-            <span class="section-card-label"><span class="section-icon">🗺️</span> الخطة العملية التفصيلية</span>
-            <span class="text-xs text-muted">حفظ تلقائي أثناء الكتابة</span>
+        <!-- الخطة العملية -->
+        <div class="g27-panel stack" style="gap:0.55rem;">
+          <div class="g27-panel-head">
+            <h3 class="g27-sec-title">الخطة العملية</h3>
+            <span class="text-xs text-muted">حفظ تلقائي</span>
           </div>
-          <div class="field">
-            <textarea id="g27-detail-plan-input" class="textarea" style="min-height:150px;" placeholder="اكتب خارطة طريق هذا الهدف بالتفصيل: المراحل، المصادر، الروتين الأسبوعي، وكيف ستتغلب على العقبات المتوقعة...">${esc(goal.plan || '')}</textarea>
-          </div>
+          <textarea id="g27-detail-plan-input" class="textarea" style="min-height:140px;background:var(--bg-surface-soft);border-color:transparent;" placeholder="اكتب خارطة طريق هذا الهدف: المراحل، المصادر، والروتين الأسبوعي...">${esc(goal.plan || '')}</textarea>
         </div>
 
-        <div class="section-card">
-          <div class="section-card-head">
-            <span class="section-card-label"><span class="section-icon">📅</span> سجل العمل على هذا الهدف (${st.sessionsCount})</span>
+        <!-- سجل العمل -->
+        <div class="g27-panel stack" style="gap:0.55rem;">
+          <div class="g27-panel-head">
+            <h3 class="g27-sec-title">سجل العمل</h3>
+            <span class="g27-count-mono">${st.sessionsCount}</span>
           </div>
           ${
             goalLogs.length > 0
-              ? `<div class="stack" style="gap:0.45rem;">
+              ? `<div class="g27-tt-list">
                    ${goalLogs
                      .map((l) => {
                        const tObj = (goal.tasks || []).find((x) => x.id === l.taskId);
@@ -1264,22 +1277,22 @@
                        return `
                          <div class="g27-mini-log-row">
                            <div style="min-width:0;flex:1;">
-                             <div class="text-sm" style="font-weight:600;">${tObj ? `☑️ ${esc(tObj.text)}` : 'عمل على الهدف'}</div>
+                             <div class="text-sm" style="font-weight:600;">${tObj ? esc(tObj.text) : 'عمل على الهدف'}</div>
                              ${l.note ? `<div class="text-xs text-secondary">${esc(l.note)}</div>` : ''}
                              ${tagsLine ? `<div class="text-xs" style="color:var(--accent-primary);margin-top:2px;">${tagsLine}</div>` : ''}
                            </div>
                            <div class="flex-row" style="gap:0.35rem;flex-shrink:0;">
                              <div style="text-align:left;">
-                               <div style="font-family:var(--font-mono);font-size:var(--text-xs);font-weight:700;color:var(--accent-primary);">${formatMinutes(l.minutes)}</div>
-                               <div class="text-xs text-muted">${esc(l.date)}</div>
+                               <div class="g27-mono" style="font-size:var(--text-xs);font-weight:700;color:var(--accent-primary);">${formatMinutes(l.minutes)}</div>
+                               <div class="text-xs text-muted g27-mono">${esc(l.date)}</div>
                              </div>
-                             <button type="button" class="btn btn-sm btn-ghost" data-g27-edit-log-from-goal="${esc(l.id)}" title="تعديل هذه اليومية" style="padding:0.15rem 0.4rem;min-height:28px;">✏️</button>
+                             <button type="button" class="g27-icon-act" data-g27-edit-log-from-goal="${esc(l.id)}" title="تعديل هذه اليومية">✎</button>
                            </div>
                          </div>`;
                      })
                      .join('')}
                  </div>`
-              : '<p class="text-xs text-muted" style="margin:0;">لم تُسجّل ساعات عمل على هذا الهدف بعد — اضغط «⚡ سجّل عمل اليوم» للبدء.</p>'
+              : '<div class="g27-tt-empty">لم تُسجّل ساعات عمل على هذا الهدف بعد.</div>'
           }
         </div>
 
@@ -1290,15 +1303,15 @@
           if (!canShukr && !canBasira && !links.length) return '';
           return `
             <div class="synapse-actions-bar">
-              ${canShukr ? `<button type="button" class="btn btn-sm btn-gold" id="g27-detail-send-shukr">✨ قيّد تقدّمه في الشكر</button>` : ''}
-              ${canBasira ? `<button type="button" class="btn btn-sm btn-secondary" id="g27-detail-send-basira">🧭 استخلص درساً في البصيرة</button>` : ''}
-              ${links.map((lk) => `<button type="button" class="backlink-chip" data-open-link-platform="${esc(lk.platformId)}" data-open-link-type="${esc(lk.type)}" data-open-link-id="${esc(lk.id)}">🔗 ${esc(lk.platformIcon)} ${esc(lk.label || lk.platformName)}</button>`).join('')}
+              ${canShukr ? `<button type="button" class="btn btn-sm btn-secondary" id="g27-detail-send-shukr">تقييد تقدّمه في الشكر ←</button>` : ''}
+              ${canBasira ? `<button type="button" class="btn btn-sm btn-secondary" id="g27-detail-send-basira">استخلاص درس في البصيرة ←</button>` : ''}
+              ${links.map((lk) => `<button type="button" class="backlink-chip" data-open-link-platform="${esc(lk.platformId)}" data-open-link-type="${esc(lk.type)}" data-open-link-id="${esc(lk.id)}">${esc(lk.label || lk.platformName)} ←</button>`).join('')}
             </div>`;
         })()}
 
-        <div class="flex-between" style="padding-bottom:0.5rem;">
-          <button type="button" id="g27-detail-pin-btn" class="btn btn-sm btn-secondary">${goal.pinned ? '📌 مثبّت في الأعلى' : 'تثبيت في الأعلى'}</button>
-          <button type="button" id="g27-detail-delete-btn" class="btn btn-sm btn-danger">حذف الهدف</button>
+        <div class="flex-between" style="padding:0.2rem 0 0.75rem;">
+          <button type="button" id="g27-detail-pin-btn" class="btn btn-sm btn-ghost">${goal.pinned ? 'مثبّت في الأعلى ✓' : 'تثبيت في الأعلى'}</button>
+          <button type="button" id="g27-detail-delete-btn" class="btn btn-sm btn-ghost" style="color:var(--status-danger);">حذف الهدف</button>
         </div>
       </div>
     `;
@@ -1597,16 +1610,16 @@
   function renderInteractiveCheckinCard(todayStats, activeGoals) {
     const esc = _core.ui.escapeHTML;
     const hasLoggedToday = todayStats.logs.length > 0;
-    const isExpanded = _checkinDisplay === 'open' || (_checkinDisplay === 'auto' && !hasLoggedToday);
+    const isExpanded = _checkinDisplay === 'open';
 
     if (!isExpanded) {
       return `
         <button type="button" id="g27-ci-reopen-bar" class="g27-ci-collapsed-bar">
-          <span class="flex-row" style="gap:0.45rem;">
-            <span>✨</span>
-            <span style="font-weight:700;">${hasLoggedToday ? 'أنجزت حاجة تانية النهاردة؟' : 'أنجزت إيه النهاردة؟'}</span>
+          <span class="g27-ci-collapsed-left">
+            <span class="g27-ci-pulse-dot" aria-hidden="true"></span>
+            <span class="g27-ci-collapsed-title">${hasLoggedToday ? 'أنجزت حاجة تانية النهاردة؟' : 'أنجزت إيه النهاردة؟'}</span>
           </span>
-          <span class="g27-pct-pill">+ تسجيل سريع</span>
+          <span class="g27-ci-pill-cta">+ تسجيل سريع</span>
         </button>`;
     }
 
@@ -1616,24 +1629,24 @@
       stepContent = `
         <div class="g27-ci-options">
           <button type="button" class="g27-ci-choice primary" data-g27-ci-branch="work">
-            <span class="g27-ci-ico">🎯</span>
+            <span class="g27-ci-dot primary"></span>
             <span>
               <strong>اشتغلت على هدف من أهدافي</strong>
-              <small>اختر الهدف والمدة بضغطتين</small>
+              <small>تسجيل الهدف والمدة بضغطتين</small>
             </span>
           </button>
           <button type="button" class="g27-ci-choice warn" data-g27-ci-branch="waste">
-            <span class="g27-ci-ico">⏳</span>
+            <span class="g27-ci-dot warn"></span>
             <span>
-              <strong>ما أنجزتش من الأهداف / ضيّعت وقت</strong>
+              <strong>ما أنجزتش / ضيّعت وقت</strong>
               <small>رصد صادق بالهاشتاج (#فيسبوك، #يوتيوب...)</small>
             </span>
           </button>
           <button type="button" class="g27-ci-choice neutral" data-g27-ci-branch="other">
-            <span class="g27-ci-ico">📝</span>
+            <span class="g27-ci-dot neutral"></span>
             <span>
               <strong>حاجة تانية / يوم راحة</strong>
-              <small>توثيق سريع في سطر واحد وهاشتاج</small>
+              <small>توثيق سريع في سطر واحد</small>
             </span>
           </button>
         </div>`;
@@ -1651,9 +1664,9 @@
              </div>`
           : `<form id="g27-ci-work-form" class="stack" style="gap:0.65rem;">
                <div class="field">
-                 <label class="text-xs">أي هدف اشتغلت عليه؟</label>
+                 <label class="text-xs">الهدف</label>
                  <div class="choice-grid">
-                   ${activeGoals.map((g) => `<button type="button" class="choice-pill ${_ciGoalId === g.id ? 'selected' : ''}" data-g27-ci-goal="${esc(g.id)}">${getPillarObj(g.pillar).icon} ${esc(g.title)}</button>`).join('')}
+                   ${activeGoals.map((g) => `<button type="button" class="choice-pill ${_ciGoalId === g.id ? 'selected' : ''}" data-g27-ci-goal="${esc(g.id)}">${esc(g.title)}</button>`).join('')}
                  </div>
                </div>
 
@@ -1662,7 +1675,7 @@
                  <select id="g27-ci-task-select" class="select" style="min-height:38px;padding:0.35rem 0.65rem;font-size:var(--text-xs);"></select>
                </div>
                <div id="g27-ci-markdone-wrap" class="toggle-row hidden" style="padding:0.2rem 0;">
-                 <span class="text-xs" style="font-weight:600;color:var(--status-success);">✓ تحديد الهدف الفرعي كمكتمل أيضاً</span>
+                 <span class="text-xs" style="font-weight:600;color:var(--status-success);">تحديد الهدف الفرعي كمكتمل أيضاً</span>
                  <label class="switch">
                    <input type="checkbox" id="g27-ci-markdone" ${_ciMarkDone ? 'checked' : ''} />
                    <span class="switch-slider"></span>
@@ -1670,7 +1683,7 @@
                </div>
 
                <div class="field">
-                 <label class="text-xs">المدة (يدوي)</label>
+                 <label class="text-xs">المدة</label>
                  <div class="flex-row" style="gap:0.32rem;">
                    ${DURATION_PRESETS.map((p) => `<button type="button" class="choice-pill ${Number(_ciDuration) === p.min ? 'selected' : ''}" data-ci-dur="${p.min}">${p.label}</button>`).join('')}
                    <input type="number" id="ci-custom-min" class="days-ago-input" min="1" max="960" value="${Number(_ciDuration)}" />
@@ -1679,7 +1692,7 @@
                </div>
 
                <div class="field">
-                 <label class="text-xs">هاشتاجات (اختياري — مثلاً #ألماني، #قراءة)</label>
+                 <label class="text-xs">هاشتاجات (اختياري)</label>
                  <div class="tag-input-box" style="min-height:40px;padding:0.3rem 0.55rem;">
                    <div id="ci-tags-chips" class="flex-row">${_ciTags.map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-ci-rm-tag="${i}">×</button></span>`).join('')}</div>
                    <input type="text" id="ci-tag-input" placeholder="#أضف هاشتاج واضغط Enter..." autocomplete="off" />
@@ -1689,11 +1702,11 @@
                  </div>
                </div>
 
-               <input type="text" id="g27-ci-note" class="input" style="min-height:40px;" placeholder="تفصيلة سريعة عمّا أنجزته (اختياري)..." autocomplete="off" />
+               <input type="text" id="g27-ci-note" class="input" style="min-height:40px;" placeholder="ملاحظة مختصرة (اختياري)..." autocomplete="off" />
 
                <div class="flex-row">
                  <button type="button" class="btn btn-sm btn-secondary" data-g27-ci-branch="ask">رجوع</button>
-                 <button type="submit" class="btn btn-sm btn-primary" style="flex:1;">✓ حفظ الإنجاز</button>
+                 <button type="submit" class="btn btn-sm btn-primary" style="flex:1;">حفظ الإنجاز</button>
                </div>
              </form>`;
     } else if (_checkinStep === 'waste') {
@@ -1701,7 +1714,7 @@
       stepContent = `
         <form id="g27-ci-waste-form" class="stack" style="gap:0.65rem;">
           <div class="field">
-            <label class="text-xs">راح الوقت في إيه؟ (بصدق بدون جلد ذات)</label>
+            <label class="text-xs">راح الوقت في إيه؟</label>
             <div class="choice-grid">
               ${WASTE_PRESETS.map((w) => `<button type="button" class="choice-pill ${_ciWasteCat === w ? 'selected' : ''}" data-g27-ci-waste="${esc(w)}">${esc(w)}</button>`).join('')}
             </div>
@@ -1717,7 +1730,7 @@
           </div>
 
           <div class="field">
-            <label class="text-xs">هاشتاجات (مثلاً #فيسبوك، #يوتيوب، #سهر)</label>
+            <label class="text-xs">هاشتاجات</label>
             <div class="tag-input-box" style="min-height:40px;padding:0.3rem 0.55rem;">
               <div id="ci-tags-chips" class="flex-row">${_ciTags.map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-ci-rm-tag="${i}">×</button></span>`).join('')}</div>
               <input type="text" id="ci-tag-input" placeholder="#أضف هاشتاج واضغط Enter..." autocomplete="off" />
@@ -1727,11 +1740,11 @@
             </div>
           </div>
 
-          <input type="text" id="g27-ci-note" class="input" style="min-height:40px;" placeholder="ملاحظة قصيرة أو كيف أتفاداه (اختياري)..." autocomplete="off" />
+          <input type="text" id="g27-ci-note" class="input" style="min-height:40px;" placeholder="ملاحظة قصيرة (اختياري)..." autocomplete="off" />
 
           <div class="flex-row">
             <button type="button" class="btn btn-sm btn-secondary" data-g27-ci-branch="ask">رجوع</button>
-            <button type="button" id="g27-ci-restday-btn" class="btn btn-sm btn-ghost">كان يوم راحة</button>
+            <button type="button" id="g27-ci-restday-btn" class="btn btn-sm btn-ghost">يوم راحة</button>
             <button type="submit" class="btn btn-sm btn-danger" style="flex:1;">تسجيل</button>
           </div>
         </form>`;
@@ -1752,13 +1765,13 @@
           </div>
           <div class="flex-row">
             <button type="button" class="btn btn-sm btn-secondary" data-g27-ci-branch="ask">رجوع</button>
-            <button type="submit" class="btn btn-sm btn-primary" style="flex:1;">✓ حفظ في يومياتي</button>
+            <button type="submit" class="btn btn-sm btn-primary" style="flex:1;">حفظ في يومياتي</button>
           </div>
         </form>`;
     } else if (_checkinStep === 'done') {
       stepContent = `
         <div class="flex-between" style="gap:0.6rem;">
-          <span class="text-sm" style="color:var(--status-success);font-weight:700;">✓ ${esc(_ciLastSummary || 'تم التسجيل في يومياتك!')}</span>
+          <span class="text-sm" style="color:var(--status-success);font-weight:700;">✓ ${esc(_ciLastSummary || 'تم التسجيل في يومياتك')}</span>
           <div class="flex-row" style="gap:0.35rem;">
             <button type="button" class="btn btn-sm btn-primary" data-g27-ci-branch="ask">+ حاجة تانية</button>
             <button type="button" id="g27-ci-minimize" class="btn btn-sm btn-secondary">تمام</button>
@@ -1767,20 +1780,21 @@
     }
 
     return `
-      <section id="g27-checkin-card" class="g27-checkin-card">
-        <div class="flex-between" style="margin-bottom:0.65rem;">
-          <div class="flex-row" style="gap:0.4rem;">
-            <span>✨</span>
-            <strong style="font-size:var(--text-base);">أنجزت إيه النهاردة؟</strong>
-          </div>
-          <button type="button" id="g27-ci-minimize" class="btn btn-sm btn-ghost" style="min-height:28px;padding:0.15rem 0.5rem;">لاحقاً ✕</button>
+      <section id="g27-checkin-card" class="g27-panel g27-checkin-card">
+        <div class="g27-panel-head" style="margin-bottom:0.65rem;">
+          <h3 class="g27-sec-title">أنجزت إيه النهاردة؟</h3>
+          <button type="button" id="g27-ci-minimize" class="g27-icon-act" aria-label="إغلاق">✕</button>
         </div>
         ${stepContent}
       </section>`;
   }
 
   /* ========================================================================
-     1. تبويب «اليوم» — شريط 2027 المدمج + الأهداف في الوش + السؤال التفاعلي + مهمات اليوم
+     1. تبويب «اليوم»:
+        1) أهداف 2027 (كروت احترافية نظيفة بدون تفاصيل — الضغط يفتح كل التفاصيل)
+        2) مهمات اليوم (واضحة وصريحة بدون clutter)
+        3) شريط التسجيل اليومي السريع
+        4) بطاقة تقدّم السنة 2027 وتقدّم الأهداف بالحجم الكامل في آخر الصفحة تحت
      ======================================================================== */
   function renderTodayTab() {
     const todayYMD = _core.time.toLocalYMD();
@@ -1794,51 +1808,84 @@
       .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
     return `
-      <div class="stack" style="gap:0.85rem;">
-        <section class="g27-top-strip">
-          <div class="g27-strip-row">
-            <span class="g27-strip-year">🎯 2027 • باقي <strong>${yr.daysLeft}</strong> يوم</span>
-            <div class="flex-row" style="gap:0.35rem;">
-              <span class="g27-streak-badge" style="padding:0.16rem 0.55rem;">🔥 ${streak}</span>
-              <span class="g27-pct-pill">${daySt.score} نقطة</span>
+      <div class="g27-page-stack">
+        <!-- 1. أهداف السنة — أول حاجة في الصفحة -->
+        <section class="stack" style="gap:0.55rem;">
+          <div class="g27-panel-head" style="padding:0 0.15rem;">
+            <div class="flex-row" style="gap:0.5rem;">
+              <h2 class="g27-sec-title-lg">أهداف ${TARGET_YEAR}</h2>
+              <span class="g27-count-pill g27-mono">${activeGoals.length}</span>
             </div>
-          </div>
-          <div class="g27-strip-bars">
-            <span class="text-xs text-muted">انقضى ${yr.elapsedPct}%</span>
-            <div class="g27-clean-track" style="flex:1;">
-              <div class="g27-clean-fill" style="width:${overallPct}%;"></div>
-            </div>
-            <span class="text-xs" style="font-weight:700;color:var(--accent-primary);">إنجازك ${overallPct}%</span>
-          </div>
-          <div class="g27-strip-metrics">
-            <span class="g27-stat-pill good">✓ مُثمر: <strong>${formatMinutes(daySt.workMin)}</strong></span>
-            <span class="g27-stat-pill bad">⏳ ضائع: <strong>${formatMinutes(daySt.wasteMin)}</strong></span>
-            <button type="button" id="g27-cycle-target-btn" class="g27-stat-pill neutral" title="اضغط لتغيير هدف التركيز اليومي">🎯 هدف اليوم: ${formatMinutes(daySt.target)}</button>
-          </div>
-        </section>
-
-        <section class="stack" style="gap:0.6rem;">
-          <div class="flex-between">
-            <h2 style="margin:0;font-size:var(--text-base);">🏔️ أهدافي في 2027 (${activeGoals.length})</h2>
-            <button type="button" class="btn btn-sm btn-primary" id="g27-today-add-goal">+ هدف جديد</button>
+            <button type="button" class="g27-add-pill-btn" id="g27-today-add-goal">+ هدف جديد</button>
           </div>
           ${
             activeGoals.length > 0
-              ? `<div class="grid grid-2" style="gap:0.7rem;">${activeGoals.map(renderGoalCard).join('')}</div>`
-              : `<div class="empty-state" style="padding:1.6rem 1rem;">
-                   <div class="empty-state-icon">🏔️</div>
-                   <p style="font-weight:700;margin-bottom:0.35rem;">ابدأ بوضع أهدافك لعام 2027</p>
-                   <p class="text-sm text-muted" style="margin-bottom:0.9rem;">ستظهر جميع أهدافك هنا في الواجهة مباشرةً لتبقى أمام عينيك يومياً.</p>
-                   <button type="button" class="btn btn-primary" id="g27-empty-today-goal">+ إضافة أول هدف لـ 2027</button>
+              ? `<div class="g27-goals-list">${activeGoals.map((g, idx) => renderGoalCard(g, idx)).join('')}</div>`
+              : `<div class="g27-panel" style="text-align:center;padding:1.6rem 1rem;">
+                   <p style="font-weight:700;margin:0 0 0.35rem;font-size:var(--text-base);">أضف أهدافك لعام ${TARGET_YEAR}</p>
+                   <p class="text-xs text-muted" style="margin:0 0 0.9rem;">تظهر أهدافك هنا مباشرة في بطاقات هادئة؛ وعند الضغط على أي هدف تفتح خطته وأهدافه الفرعية.</p>
+                   <button type="button" class="btn btn-sm btn-primary" id="g27-empty-today-goal">+ إضافة أول هدف</button>
                  </div>`
           }
         </section>
 
-        <!-- مهمات اليوم (بديل جلسات التركيز) -->
+        <!-- 2. مهمات اليوم -->
         ${renderTodayTasksCard(todayYMD, activeGoals)}
 
-        <!-- السؤال التفاعلي التلقائي -->
+        <!-- 3. التسجيل اليومي السريع -->
         ${renderInteractiveCheckinCard(daySt, activeGoals)}
+
+        <!-- 4. بطاقة تقدّم السنة 2027 وتقدّم الأهداف (بطاقة تنفيذية فاخرة بالحجم الكامل في آخر الصفحة) -->
+        <section class="g27-panel g27-year-card">
+          <div class="g27-year-aura" aria-hidden="true"></div>
+          <div class="g27-panel-head" style="margin-bottom:1rem;position:relative;z-index:1;">
+            <div>
+              <h3 class="g27-sec-title-lg" style="font-size:var(--text-base);">تقدّم عام ${TARGET_YEAR}</h3>
+              <span class="text-xs text-muted g27-mono">باقي ${yr.daysLeft} يوم من أصل ${yr.totalDays}</span>
+            </div>
+            <div class="flex-row" style="gap:0.38rem;">
+              <span class="g27-soft-badge gold g27-mono">سلسلة ${streak} يوم</span>
+              <span class="g27-soft-badge accent g27-mono">${daySt.score} نقطة</span>
+            </div>
+          </div>
+
+          <div class="stack" style="gap:0.8rem;margin-bottom:1.1rem;position:relative;z-index:1;">
+            <div>
+              <div class="flex-between text-xs" style="margin-bottom:0.35rem;">
+                <span class="text-secondary" style="font-weight:600;">المنقضي من السنة</span>
+                <span class="g27-mono" style="font-weight:700;color:var(--text-secondary);">${yr.elapsedPct}%</span>
+              </div>
+              <div class="g27-thin-track" style="height:6px;">
+                <div class="g27-thin-fill muted" style="width:${yr.elapsedPct}%;"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex-between text-xs" style="margin-bottom:0.35rem;">
+                <span class="text-secondary" style="font-weight:600;">إنجاز أهداف ${TARGET_YEAR}</span>
+                <span class="g27-mono" style="font-weight:800;color:var(--accent-primary);">${overallPct}%</span>
+              </div>
+              <div class="g27-thin-track" style="height:6px;">
+                <div class="g27-thin-fill gradient" style="width:${overallPct}%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="g27-bento-kpis cols-3" style="position:relative;z-index:1;">
+            <div class="g27-bento-tile good">
+              <span class="g27-kpi-val good">${formatMinutes(daySt.workMin)}</span>
+              <span class="g27-kpi-lbl">مُثمر اليوم</span>
+            </div>
+            <div class="g27-bento-tile bad">
+              <span class="g27-kpi-val bad">${formatMinutes(daySt.wasteMin)}</span>
+              <span class="g27-kpi-lbl">ضائع اليوم</span>
+            </div>
+            <button type="button" id="g27-cycle-target-btn" class="g27-bento-tile clickable" title="اضغط لتغيير هدف التركيز اليومي">
+              <span class="g27-kpi-val">${formatMinutes(daySt.target)}</span>
+              <span class="g27-kpi-lbl">هدف اليوم ↻</span>
+            </button>
+          </div>
+        </section>
       </div>`;
   }
 
@@ -1854,7 +1901,7 @@
       { id: 'Q2', label: 'Q2' },
       { id: 'Q3', label: 'Q3' },
       { id: 'Q4', label: 'Q4' },
-      { id: 'completed', label: '✓ المكتملة' },
+      { id: 'completed', label: 'المكتملة' },
     ];
 
     const filtered = _data.goals.filter((g) => {
@@ -1868,12 +1915,15 @@
     const hasActiveFilter = _goalFilter !== 'active' || _goalPillarFilter !== 'all';
 
     return `
-      <div class="stack" style="gap:0.75rem;">
-        <div class="flex-between" style="padding:0.15rem 0;">
-          <h2 style="margin:0;font-size:var(--text-lg);">🏔️ أهداف 2027 (${filtered.length})</h2>
+      <div class="g27-page-stack">
+        <div class="g27-panel-head" style="padding:0 0.1rem;">
+          <div class="flex-row" style="gap:0.45rem;">
+            <h2 class="g27-sec-title">كل أهداف ${TARGET_YEAR}</h2>
+            <span class="g27-count-mono">${filtered.length}</span>
+          </div>
           <div class="flex-row" style="gap:0.4rem;">
-            <button type="button" id="g27-toggle-gfilters" class="btn btn-sm ${hasActiveFilter || _goalsFiltersOpen ? 'btn-gold' : 'btn-secondary'}">
-              تصفية${hasActiveFilter ? ' ●' : ''} ${_goalsFiltersOpen ? '▴' : '▾'}
+            <button type="button" id="g27-toggle-gfilters" class="g27-chip-toggle ${hasActiveFilter || _goalsFiltersOpen ? 'active' : ''}">
+              تصفية${hasActiveFilter ? ' •' : ''} ${_goalsFiltersOpen ? '▴' : '▾'}
             </button>
             <button type="button" id="g27-new-goal-btn" class="btn btn-sm btn-primary">+ هدف</button>
           </div>
@@ -1881,13 +1931,13 @@
 
         ${
           _goalsFiltersOpen
-            ? `<div class="card card-soft stack" style="gap:0.6rem;padding:0.85rem;">
+            ? `<div class="g27-panel stack" style="gap:0.6rem;">
                  <div class="choice-grid">
                    ${filters.map((f) => `<button type="button" class="choice-pill ${_goalFilter === f.id ? 'selected' : ''}" data-g27-gfilter="${f.id}">${f.label}</button>`).join('')}
                  </div>
                  <div class="choice-grid">
-                   <button type="button" class="choice-pill ${_goalPillarFilter === 'all' ? 'selected' : ''}" data-g27-pfilter="all">جميع المحاور</button>
-                   ${PILLARS.map((p) => `<button type="button" class="choice-pill ${_goalPillarFilter === p.id ? 'selected' : ''}" data-g27-pfilter="${p.id}">${p.icon} ${esc(p.label)}</button>`).join('')}
+                   <button type="button" class="choice-pill ${_goalPillarFilter === 'all' ? 'selected' : ''}" data-g27-pfilter="all">كل المحاور</button>
+                   ${PILLARS.map((p) => `<button type="button" class="choice-pill ${_goalPillarFilter === p.id ? 'selected' : ''}" data-g27-pfilter="${p.id}">${esc(p.label)}</button>`).join('')}
                  </div>
                </div>`
             : ''
@@ -1895,19 +1945,18 @@
 
         ${
           filtered.length > 0
-            ? `<div class="grid grid-2" style="gap:0.75rem;">${filtered.map(renderGoalCard).join('')}</div>`
-            : `<div class="empty-state">
-                 <div class="empty-state-icon">🎯</div>
-                 <p style="font-weight:600;margin-bottom:0.35rem;">${_data.goals.length === 0 ? 'لم تُضف أهدافاً لعام 2027 بعد' : 'لا توجد أهداف مطابقة لهذا الفلتر'}</p>
-                 <p class="text-sm text-muted" style="margin-bottom:1rem;">أضف هدفاً واضحاً الآن وستظهر خطته وأهدافه الفرعية بضغطة واحدة.</p>
-                 <button type="button" class="btn btn-primary" id="g27-empty-goals-btn">+ إضافة هدف 2027</button>
+            ? `<div class="g27-goals-list">${filtered.map((g, idx) => renderGoalCard(g, idx)).join('')}</div>`
+            : `<div class="g27-panel" style="text-align:center;padding:1.8rem 1rem;">
+                 <p style="font-weight:600;margin:0 0 0.35rem;">${_data.goals.length === 0 ? 'لم تُضف أهدافاً لعام 2027 بعد' : 'لا توجد أهداف مطابقة لهذا الفلتر'}</p>
+                 <p class="text-xs text-muted" style="margin:0 0 0.9rem;">أضف هدفاً واضحاً الآن لتبدأ بتقسيمه إلى أهداف فرعية وخطوات عملية.</p>
+                 <button type="button" class="btn btn-sm btn-primary" id="g27-empty-goals-btn">+ إضافة هدف</button>
                </div>`
         }
       </div>`;
   }
 
   /* ========================================================================
-     3. تبويب «ماذا فعلت اليوم» — Daily Diary مع إمكانية تعديل أي يومية مسجّلة
+     3. تبويب «يومياتي» — واجهة هادئة + تعديل كامل على أي يومية
      ======================================================================== */
   function renderDiaryTab() {
     const esc = _core.ui.escapeHTML;
@@ -1944,49 +1993,51 @@
     const composerSugs = getSuggestedTagsForKind(_core, _data, _composerKind, _composerTags);
 
     return `
-      <div class="stack">
-        <div class="card card-soft flex-between" style="padding:0.75rem 0.95rem;">
-          <div class="period-stepper">
-            <button type="button" id="g27-diary-prev" class="period-step-btn" title="اليوم السابق">▶</button>
-            <span class="period-step-label">${esc(dateNice)}${isToday ? ' (اليوم)' : ''}</span>
-            <button type="button" id="g27-diary-next" class="period-step-btn" title="اليوم التالي" ${isToday ? 'disabled' : ''}>◀</button>
+      <div class="g27-page-stack">
+        <div class="g27-panel stack" style="gap:0.65rem;padding:0.8rem 0.95rem;">
+          <div class="flex-between">
+            <div class="period-stepper">
+              <button type="button" id="g27-diary-prev" class="period-step-btn" title="اليوم السابق">▶</button>
+              <span class="period-step-label">${esc(dateNice)}${isToday ? ' (اليوم)' : ''}</span>
+              <button type="button" id="g27-diary-next" class="period-step-btn" title="اليوم التالي" ${isToday ? 'disabled' : ''}>◀</button>
+            </div>
+            <div class="flex-row" style="gap:0.35rem;">
+              ${!isToday ? '<button type="button" id="g27-diary-today" class="g27-ghost-link">اليوم</button>' : ''}
+              <span class="g27-soft-badge accent g27-mono">${daySt.score} نقطة</span>
+            </div>
           </div>
-          <div class="flex-row" style="gap:0.4rem;">
-            ${!isToday ? '<button type="button" id="g27-diary-today" class="btn btn-sm btn-secondary">اليوم</button>' : ''}
-            <span class="g27-pct-pill">${daySt.score} نقطة</span>
+
+          <div>
+            <div class="flex-between text-xs g27-mono" style="margin-bottom:0.3rem;">
+              <span style="color:var(--accent-primary);font-weight:700;">مُثمر ${formatMinutes(daySt.workMin)} (${workPct}%)</span>
+              <span style="color:var(--status-danger);font-weight:700;">ضائع ${formatMinutes(daySt.wasteMin)} (${wastePct}%)</span>
+            </div>
+            <div class="g27-split-bar">
+              ${
+                totalMin > 0
+                  ? `<div class="g27-split-work" style="width:${workPct}%;"></div>
+                     <div class="g27-split-waste" style="width:${wastePct}%;"></div>`
+                  : '<div style="width:100%;background:var(--bg-surface-muted);"></div>'
+              }
+            </div>
           </div>
         </div>
 
-        <div class="card" style="padding:0.85rem 1rem;">
-          <div class="flex-between text-xs" style="margin-bottom:0.4rem;">
-            <span style="color:var(--accent-primary);font-weight:700;">✓ وقت مُثمر: ${formatMinutes(daySt.workMin)} (${workPct}%)</span>
-            <span style="color:var(--status-danger);font-weight:700;">⏳ وقت ضائع: ${formatMinutes(daySt.wasteMin)} (${wastePct}%)</span>
-          </div>
-          <div class="g27-split-bar">
-            ${
-              totalMin > 0
-                ? `<div class="g27-split-work" style="width:${workPct}%;"></div>
-                   <div class="g27-split-waste" style="width:${wastePct}%;"></div>`
-                : '<div style="width:100%;background:var(--bg-surface-muted);"></div>'
-            }
-          </div>
-        </div>
-
-        <form id="g27-diary-composer" class="card stack" style="gap:0.8rem;">
+        <form id="g27-diary-composer" class="g27-panel stack" style="gap:0.75rem;">
           <div class="segment-group">
-            <button type="button" class="segment-btn ${_composerKind === 'work' ? 'selected' : ''}" data-g27-kind="work">🎯 عمل على هدف</button>
-            <button type="button" class="segment-btn ${_composerKind === 'waste' ? 'selected' : ''}" data-g27-kind="waste" data-status="pending">⏳ وقت ضائع</button>
-            <button type="button" class="segment-btn ${_composerKind === 'note' ? 'selected' : ''}" data-g27-kind="note">📝 حدث / يومية</button>
+            <button type="button" class="segment-btn ${_composerKind === 'work' ? 'selected' : ''}" data-g27-kind="work">عمل على هدف</button>
+            <button type="button" class="segment-btn ${_composerKind === 'waste' ? 'selected' : ''}" data-g27-kind="waste" data-status="pending">وقت ضائع</button>
+            <button type="button" class="segment-btn ${_composerKind === 'note' ? 'selected' : ''}" data-g27-kind="note">يومية</button>
           </div>
 
           ${
             _composerKind === 'work'
               ? activeGoals.length > 0
-                ? `<div class="grid grid-2" style="gap:0.65rem;">
+                ? `<div class="grid grid-2" style="gap:0.6rem;">
                      <div class="field">
-                       <label for="g27-log-goal-select">اشتغلت على هدف</label>
+                       <label for="g27-log-goal-select">الهدف</label>
                        <select id="g27-log-goal-select" class="select">
-                         ${activeGoals.map((g) => `<option value="${esc(g.id)}" ${_composerGoalId === g.id ? 'selected' : ''}>${getPillarObj(g.pillar).icon} ${esc(g.title)}</option>`).join('')}
+                         ${activeGoals.map((g) => `<option value="${esc(g.id)}" ${_composerGoalId === g.id ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}
                        </select>
                      </div>
                      <div class="field">
@@ -1994,24 +2045,24 @@
                        <select id="g27-log-task-select" class="select"></select>
                      </div>
                    </div>
-                   <div id="g27-log-markdone-wrap" class="toggle-row hidden" style="padding:0.3rem 0;">
-                     <span class="text-xs" style="font-weight:600;color:var(--status-success);">✓ تحديد هذا الهدف الفرعي كمكتمل أيضاً</span>
+                   <div id="g27-log-markdone-wrap" class="toggle-row hidden" style="padding:0.2rem 0;">
+                     <span class="text-xs" style="font-weight:600;color:var(--status-success);">تحديد هذا الهدف الفرعي كمكتمل أيضاً</span>
                      <label class="switch">
                        <input type="checkbox" id="g27-log-markdone" ${_composerMarkDone ? 'checked' : ''} />
                        <span class="switch-slider"></span>
                      </label>
                    </div>`
-                : `<div class="insight-box flex-between">
-                     <span class="text-xs">أضف هدفاً واحداً على الأقل لربط عملك اليومي به.</span>
-                     <button type="button" class="btn btn-sm btn-primary" id="g27-diary-add-goal">+ هدف جديد</button>
+                : `<div class="flex-between" style="padding:0.6rem 0.75rem;background:var(--bg-surface-soft);border-radius:var(--radius-md);">
+                     <span class="text-xs text-secondary">أضف هدفاً واحداً على الأقل لربط عملك اليومي به.</span>
+                     <button type="button" class="btn btn-sm btn-primary" id="g27-diary-add-goal">+ هدف</button>
                    </div>`
               : _composerKind === 'waste'
               ? `<div class="field">
-                   <label>ضيّعت وقتي على...</label>
+                   <label>سبب تضييع الوقت</label>
                    <div class="choice-grid">
                      ${WASTE_PRESETS.map((w) => `<button type="button" class="choice-pill ${_composerWasteCat === w ? 'selected' : ''}" data-g27-waste-cat="${esc(w)}">${esc(w)}</button>`).join('')}
                    </div>
-                   <input type="text" id="g27-log-waste-custom" class="input" style="margin-top:0.4rem;" placeholder="أو اكتب سبباً آخر مخصصاً (اختياري)..." autocomplete="off" />
+                   <input type="text" id="g27-log-waste-custom" class="input" style="margin-top:0.35rem;" placeholder="أو اكتب سبباً آخر مخصصاً..." autocomplete="off" />
                  </div>`
               : ''
           }
@@ -2019,49 +2070,51 @@
           ${
             _composerKind !== 'note'
               ? `<div class="field">
-                   <label>المدة الزمنية (إدخال يدوي)</label>
-                   <div class="flex-row" style="gap:0.38rem;">
+                   <label>المدة الزمنية</label>
+                   <div class="flex-row" style="gap:0.35rem;">
                      ${DURATION_PRESETS.map((p) => `<button type="button" class="choice-pill ${Number(_composerDuration) === p.min ? 'selected' : ''}" data-diary-dur="${p.min}">${p.label}</button>`).join('')}
                      <input type="number" id="diary-custom-min" class="days-ago-input" min="1" max="960" value="${Number(_composerDuration)}" />
-                     <span class="text-xs text-muted">دقيقة</span>
+                     <span class="text-xs text-muted">د</span>
                    </div>
                  </div>`
               : ''
           }
 
           <div class="field">
-            <label for="diary-tag-input">هاشتاجات اليوم (يدعم المسافات — مثلاً #ألماني، #فيسبوك)</label>
+            <label for="diary-tag-input">الهاشتاجات (Enter للإضافة)</label>
             <div class="tag-input-box">
               <div id="diary-tags-chips" class="flex-row">
                 ${_composerTags.map((t, i) => `<span class="hashtag-chip">#${esc(t)}<button type="button" class="chip-remove" data-diary-rm-tag="${i}">×</button></span>`).join('')}
               </div>
-              <input type="text" id="diary-tag-input" placeholder="اكتب هاشتاج واضغط Enter..." autocomplete="off" />
+              <input type="text" id="diary-tag-input" placeholder="مثال: ألماني، فيسبوك..." autocomplete="off" />
               <button type="button" id="diary-add-tag-btn" class="btn btn-sm btn-ghost">+ أضف</button>
             </div>
-            <div id="diary-tags-sug" class="flex-row" style="gap:0.3rem;margin-top:0.25rem;">
+            <div id="diary-tags-sug" class="flex-row" style="gap:0.28rem;margin-top:0.25rem;">
               ${composerSugs.map((s) => `<button type="button" class="g27-tag-sug" data-diary-pick-tag="${esc(s)}">+ #${esc(s)}</button>`).join('')}
             </div>
           </div>
 
           <div class="field">
-            <label for="g27-log-note">${_composerKind === 'work' ? 'ماذا أنجزت؟ (اختياري)' : _composerKind === 'waste' ? 'ملاحظة سريعة (اختياري)' : 'ماذا حدث اليوم؟'}</label>
-            <textarea id="g27-log-note" class="textarea" style="min-height:${_composerKind === 'note' ? '92px' : '58px'};" placeholder="${_composerKind === 'work' ? 'مثال: أنهيت درسين وراجعت 40 بطاقة #ألماني...' : _composerKind === 'waste' ? 'مثال: سرحت على #فيسبوك بعد الغداء...' : 'اكتب ما حدث اليوم باختصار...'}"></textarea>
+            <textarea id="g27-log-note" class="textarea" style="min-height:${_composerKind === 'note' ? '88px' : '54px'};" placeholder="${_composerKind === 'work' ? 'ماذا أنجزت؟ (اختياري)...' : _composerKind === 'waste' ? 'ملاحظة قصيرة (اختياري)...' : 'ماذا حدث اليوم؟'}"></textarea>
           </div>
 
           <button type="submit" class="btn ${_composerKind === 'waste' ? 'btn-danger' : 'btn-primary'}" style="width:100%;">
-            ${_composerKind === 'work' ? '✓ تسجيل الإنجاز في يومياتي' : _composerKind === 'waste' ? 'تسجيل الوقت الضائع بصدق' : 'حفظ في يومياتي'}
+            ${_composerKind === 'work' ? 'تسجيل الإنجاز' : _composerKind === 'waste' ? 'تسجيل الوقت الضائع' : 'حفظ اليومية'}
           </button>
         </form>
 
-        <div class="stack" style="gap:0.6rem;">
-          <div class="flex-between">
-            <h3 style="margin:0;font-size:var(--text-base);">سجل هذا اليوم (${filteredDayLogs.length})</h3>
-            ${_diaryTagFilter ? `<button type="button" class="btn btn-sm btn-ghost" data-g27-dtag="">إزالة فلتر #${esc(_diaryTagFilter)} ✕</button>` : ''}
+        <div class="stack" style="gap:0.55rem;">
+          <div class="g27-panel-head" style="padding:0 0.1rem;">
+            <div class="flex-row" style="gap:0.45rem;">
+              <h3 class="g27-sec-title">سجل اليوم</h3>
+              <span class="g27-count-mono">${filteredDayLogs.length}</span>
+            </div>
+            ${_diaryTagFilter ? `<button type="button" class="g27-ghost-link" data-g27-dtag="">إزالة #${esc(_diaryTagFilter)} ✕</button>` : ''}
           </div>
 
           ${
             dayTagSet.size > 0
-              ? `<div class="flex-row" style="gap:0.35rem;">
+              ? `<div class="flex-row" style="gap:0.32rem;">
                    <button type="button" class="hashtag-chip ${!_diaryTagFilter ? 'active' : ''}" data-g27-dtag="">الكل</button>
                    ${Array.from(dayTagSet.values()).map((t) => `<button type="button" class="hashtag-chip ${_diaryTagFilter && _core.hashtags.normalizeArabic(_diaryTagFilter) === _core.hashtags.normalizeArabic(t) ? 'active' : ''}" data-g27-dtag="${esc(t)}">#${esc(t)}</button>`).join('')}
                  </div>`
@@ -2074,7 +2127,7 @@
                   .map((l) => {
                     const tStr = _core.time.formatTime(new Date(l.createdAt));
                     const tagsRow = (l.hashtags || []).length > 0
-                      ? `<div class="flex-row" style="gap:0.3rem;margin-top:0.4rem;">${l.hashtags.map((t) => `<button type="button" class="hashtag-chip" data-g27-dtag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`
+                      ? `<div class="flex-row" style="gap:0.28rem;">${l.hashtags.map((t) => `<button type="button" class="hashtag-chip" data-g27-dtag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>`
                       : '';
 
                     if (l.kind === 'work') {
@@ -2083,19 +2136,19 @@
                       return `
                         <article class="g27-log-item kind-work">
                           <div class="flex-between" style="margin-bottom:0.25rem;">
-                            <div class="flex-row" style="gap:0.35rem;">
-                              <span class="badge badge-repented">🎯 ${formatMinutes(l.minutes)}</span>
-                              ${g ? `<button type="button" class="badge badge-neutral" data-g27-open-goal="${esc(g.id)}">${getPillarObj(g.pillar).icon} ${esc(g.title)}</button>` : ''}
+                            <div class="flex-row" style="gap:0.4rem;">
+                              <span class="g27-soft-badge accent g27-mono">${formatMinutes(l.minutes)}</span>
+                              ${g ? `<button type="button" class="text-sm" style="font-weight:700;color:var(--text-primary);text-align:right;" data-g27-open-goal="${esc(g.id)}">${esc(g.title)}</button>` : ''}
                             </div>
-                            <span class="text-xs text-muted">${esc(tStr)}</span>
+                            <span class="text-xs text-muted g27-mono">${esc(tStr)}</span>
                           </div>
-                          ${task ? `<div class="text-sm" style="font-weight:700;">☑️ ${esc(task.text)}</div>` : ''}
-                          ${l.note ? `<p class="text-sm text-secondary" style="margin:0.2rem 0 0;white-space:pre-line;">${esc(l.note)}</p>` : ''}
-                          <div class="flex-between" style="margin-top:0.35rem;">
+                          ${task ? `<div class="text-xs text-secondary" style="font-weight:600;">${esc(task.text)}</div>` : ''}
+                          ${l.note ? `<p class="text-sm text-secondary" style="margin:0.25rem 0 0;white-space:pre-line;">${esc(l.note)}</p>` : ''}
+                          <div class="flex-between" style="margin-top:0.45rem;">
                             <div>${tagsRow}</div>
-                            <div class="flex-row" style="gap:0.25rem;">
-                              <button type="button" class="btn btn-sm btn-secondary" data-g27-edit-log="${esc(l.id)}">✏️ تعديل</button>
-                              <button type="button" class="btn btn-sm btn-ghost" data-g27-del-log="${esc(l.id)}">حذف</button>
+                            <div class="g27-row-actions">
+                              <button type="button" class="g27-icon-act" data-g27-edit-log="${esc(l.id)}" title="تعديل">✎</button>
+                              <button type="button" class="g27-icon-act danger" data-g27-del-log="${esc(l.id)}" title="حذف">✕</button>
                             </div>
                           </div>
                         </article>`;
@@ -2104,19 +2157,19 @@
                       return `
                         <article class="g27-log-item kind-waste">
                           <div class="flex-between" style="margin-bottom:0.25rem;">
-                            <div class="flex-row" style="gap:0.35rem;">
-                              <span class="badge badge-pending">⏳ ضائع: ${formatMinutes(l.minutes)}</span>
-                              <span class="badge badge-neutral">${esc(l.wasteCategory || 'وقت ضائع')}</span>
+                            <div class="flex-row" style="gap:0.4rem;">
+                              <span class="g27-soft-badge danger g27-mono">${formatMinutes(l.minutes)}</span>
+                              <span class="text-sm" style="font-weight:700;">${esc(l.wasteCategory || 'وقت ضائع')}</span>
                             </div>
-                            <span class="text-xs text-muted">${esc(tStr)}</span>
+                            <span class="text-xs text-muted g27-mono">${esc(tStr)}</span>
                           </div>
-                          ${l.note ? `<p class="text-sm text-secondary" style="margin:0.2rem 0 0;white-space:pre-line;">${esc(l.note)}</p>` : ''}
-                          <div class="flex-between" style="margin-top:0.35rem;">
+                          ${l.note ? `<p class="text-sm text-secondary" style="margin:0.25rem 0 0;white-space:pre-line;">${esc(l.note)}</p>` : ''}
+                          <div class="flex-between" style="margin-top:0.45rem;">
                             <div>${tagsRow}</div>
-                            <div class="flex-row" style="gap:0.25rem;">
-                              ${_core.intents?.canHandle?.('dhunub', 'create-entry') ? `<button type="button" class="btn btn-sm btn-secondary" data-g27-waste-to-dhunub="${esc(l.id)}">🌿 محاسبة</button>` : ''}
-                              <button type="button" class="btn btn-sm btn-secondary" data-g27-edit-log="${esc(l.id)}">✏️ تعديل</button>
-                              <button type="button" class="btn btn-sm btn-ghost" data-g27-del-log="${esc(l.id)}">حذف</button>
+                            <div class="g27-row-actions">
+                              ${_core.intents?.canHandle?.('dhunub', 'create-entry') ? `<button type="button" class="g27-ghost-link" data-g27-waste-to-dhunub="${esc(l.id)}">محاسبة</button>` : ''}
+                              <button type="button" class="g27-icon-act" data-g27-edit-log="${esc(l.id)}" title="تعديل">✎</button>
+                              <button type="button" class="g27-icon-act danger" data-g27-del-log="${esc(l.id)}" title="حذف">✕</button>
                             </div>
                           </div>
                         </article>`;
@@ -2124,41 +2177,45 @@
                     return `
                       <article class="g27-log-item kind-note">
                         <div class="flex-between" style="margin-bottom:0.25rem;">
-                          <span class="badge badge-reviewing">📝 يومية</span>
-                          <span class="text-xs text-muted">${esc(tStr)}</span>
+                          <span class="g27-soft-badge">يومية</span>
+                          <span class="text-xs text-muted g27-mono">${esc(tStr)}</span>
                         </div>
                         <p class="text-sm" style="margin:0.15rem 0 0;white-space:pre-line;">${esc(l.note)}</p>
-                        <div class="flex-between" style="margin-top:0.35rem;">
+                        <div class="flex-between" style="margin-top:0.45rem;">
                           <div>${tagsRow}</div>
-                          <div class="flex-row" style="gap:0.25rem;">
-                            <button type="button" class="btn btn-sm btn-secondary" data-g27-edit-log="${esc(l.id)}">✏️ تعديل</button>
-                            <button type="button" class="btn btn-sm btn-ghost" data-g27-del-log="${esc(l.id)}">حذف</button>
+                          <div class="g27-row-actions">
+                            <button type="button" class="g27-icon-act" data-g27-edit-log="${esc(l.id)}" title="تعديل">✎</button>
+                            <button type="button" class="g27-icon-act danger" data-g27-del-log="${esc(l.id)}" title="حذف">✕</button>
                           </div>
                         </div>
                       </article>`;
                   })
                   .join('')
-              : `<div class="empty-state" style="padding:1.5rem 1rem;">
-                   <p class="text-sm text-secondary" style="margin:0;">لا توجد قيود مسجّلة في هذا اليوم بعد.</p>
+              : `<div class="g27-panel" style="text-align:center;padding:1.3rem 1rem;">
+                   <p class="text-xs text-muted" style="margin:0;">لا توجد قيود مسجّلة في هذا اليوم بعد.</p>
                  </div>`
           }
         </div>
 
-        <form id="g27-closeout-form" class="card card-soft stack" style="gap:0.7rem;">
+        <form id="g27-closeout-form" class="g27-panel stack" style="gap:0.65rem;">
           <div class="flex-between">
-            <strong style="font-size:var(--text-sm);">🌙 إغلاق هذا اليوم</strong>
-            <div class="flex-row" style="gap:0.25rem;">
+            <span class="g27-sec-title">إغلاق اليوم</span>
+            <div class="flex-row" style="gap:0.2rem;">
               ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="g27-rate-btn ${Number(closeout.rating) >= n ? 'active' : ''}" data-g27-rate="${n}" aria-label="تقييم ${n} من 5">★</button>`).join('')}
             </div>
           </div>
-          <div class="todo-add-row">
-            <input type="text" id="g27-closeout-highlight" class="input" value="${esc(closeout.highlight || '')}" placeholder="خلاصة يومي في سطر واحد..." />
-            <button type="submit" class="btn btn-sm btn-secondary">حفظ</button>
+          <div class="g27-inline-capture">
+            <input type="text" id="g27-closeout-highlight" class="g27-inline-input" value="${esc(closeout.highlight || '')}" placeholder="خلاصة يومي في سطر واحد..." />
+            <button type="submit" class="g27-inline-submit">حفظ</button>
           </div>
-          <div class="flex-row" style="gap:0.35rem;">
-            ${_core.intents?.canHandle?.('shukr', 'add-gratitude') ? '<button type="button" id="g27-closeout-to-shukr" class="btn btn-sm btn-gold">✨ اشكر الله على يومك</button>' : ''}
-            ${_core.intents?.canHandle?.('basira', 'distill-experience') ? '<button type="button" id="g27-closeout-to-basira" class="btn btn-sm btn-ghost">🧭 استخلص درس اليوم</button>' : ''}
-          </div>
+          ${
+            _core.intents?.canHandle?.('shukr', 'add-gratitude') || _core.intents?.canHandle?.('basira', 'distill-experience')
+              ? `<div class="flex-row" style="gap:0.5rem;">
+                   ${_core.intents?.canHandle?.('shukr', 'add-gratitude') ? '<button type="button" id="g27-closeout-to-shukr" class="g27-ghost-link">اشكر الله على يومك ←</button>' : ''}
+                   ${_core.intents?.canHandle?.('basira', 'distill-experience') ? '<button type="button" id="g27-closeout-to-basira" class="g27-ghost-link">استخلص درس اليوم ←</button>' : ''}
+                 </div>`
+              : ''
+          }
         </form>
       </div>`;
   }
@@ -2268,63 +2325,44 @@
     }
     const max14 = Math.max(30, ...days14.map((d) => Math.max(d.work, d.waste)));
 
-    let leakInsight = 'استمر في التوثيق اليومي بالهاشتاجات — خلال أسبوع ستتضح لك خريطة وقتك الحقيقية بدقة.';
+    let leakInsight = 'استمر في التوثيق اليومي — خلال أسبوع تتضح لك خريطة وقتك الحقيقية بدقة.';
     if (wasteRanks.length > 0) {
       const topW = wasteRanks[0];
       const topActiveGoal = _data.goals.find((g) => g.status === 'active');
       const eqSessions = Math.max(1, Math.round(topW.minutes / 45));
-      leakInsight = `أكبر ثقب وقت لديك هو «${topW.label}» بإجمالي ${formatMinutes(topW.minutes)} (${topW.pct}% من الضياع)${
-        topActiveGoal ? ` — كان يكفي لـ ${eqSessions} جلسات تركيز على هدف «${topActiveGoal.title}».` : '.'
+      leakInsight = `أكبر ثقب وقت: «${topW.label}» بإجمالي ${formatMinutes(topW.minutes)} (${topW.pct}%)${
+        topActiveGoal ? ` — كان يكفي لـ ${eqSessions} جلسات عمل على «${topActiveGoal.title}».` : '.'
       }`;
     } else if (totalWorkMin > 0) {
-      leakInsight = `سجلّك نقي تماماً من الوقت الضائع المسجّل مع ${formatMinutes(totalWorkMin)} من العمل المركّز!`;
+      leakInsight = `سجلّك نقي تماماً من الوقت الضائع المسجّل مع ${formatMinutes(totalWorkMin)} من العمل المركّز.`;
     }
 
     return `
-      <div class="stack">
-        <div class="card card-soft flex-between">
-          <div>
-            <h2 class="card-title" style="font-size:var(--text-lg);">📈 التتبّع والتحليل لـ 2027</h2>
-            <p class="card-subtitle">خريطة وقتك عبر الأهداف والهاشتاجات (المُثمر مقابل الضائع)</p>
-          </div>
-          <div class="flex-row" style="gap:0.3rem;">
-            <button type="button" class="choice-pill ${_trackRange === '7' ? 'selected' : ''}" data-g27-trange="7">7 أيام</button>
-            <button type="button" class="choice-pill ${_trackRange === '30' ? 'selected' : ''}" data-g27-trange="30">30 يوماً</button>
-            <button type="button" class="choice-pill ${_trackRange === '365' ? 'selected' : ''}" data-g27-trange="365">2027</button>
-            <button type="button" class="choice-pill ${_trackRange === 'all' ? 'selected' : ''}" data-g27-trange="all">الكل</button>
+      <div class="g27-page-stack">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+          <h2 class="g27-sec-title">التتبّع والتحليل</h2>
+          <div class="g27-seg-inline">
+            <button type="button" class="g27-seg-pill ${_trackRange === '7' ? 'active' : ''}" data-g27-trange="7">7 أيام</button>
+            <button type="button" class="g27-seg-pill ${_trackRange === '30' ? 'active' : ''}" data-g27-trange="30">30 يوماً</button>
+            <button type="button" class="g27-seg-pill ${_trackRange === '365' ? 'active' : ''}" data-g27-trange="365">2027</button>
+            <button type="button" class="g27-seg-pill ${_trackRange === 'all' ? 'active' : ''}" data-g27-trange="all">الكل</button>
           </div>
         </div>
 
-        <div class="grid grid-4">
-          <div class="card stat-card stat-accent-emerald">
-            <span class="stat-label">الوقت المُثمر</span>
-            <span class="stat-value" style="font-size:calc(1.38rem * var(--font-scale));">${formatMinutes(totalWorkMin)}</span>
-            <span class="stat-meta">عمل فعلي على أهدافك</span>
-          </div>
-          <div class="card stat-card">
-            <span class="stat-label">الوقت الضائع</span>
-            <span class="stat-value" style="font-size:calc(1.38rem * var(--font-scale));color:var(--status-danger);">${formatMinutes(totalWasteMin)}</span>
-            <span class="stat-meta">تشتّت وتسويف</span>
-          </div>
-          <div class="card stat-card stat-accent-success">
-            <span class="stat-label">نسبة التركيز الصافي</span>
-            <span class="stat-value">${focusRatio}%</span>
-            <span class="stat-meta">مُثمر من إجمالي المرصود</span>
-          </div>
-          <div class="card stat-card stat-accent-gold">
-            <span class="stat-label">أيام الانتصار 🏆</span>
-            <span class="stat-value">${wonDays}</span>
-            <span class="stat-meta">حققت هدف التركيز اليومي</span>
-          </div>
+        <div class="g27-bento-kpis">
+          <div class="g27-bento-tile good"><span class="g27-kpi-val good">${formatMinutes(totalWorkMin)}</span><span class="g27-kpi-lbl">وقت مُثمر</span></div>
+          <div class="g27-bento-tile bad"><span class="g27-kpi-val bad">${formatMinutes(totalWasteMin)}</span><span class="g27-kpi-lbl">وقت ضائع</span></div>
+          <div class="g27-bento-tile accent"><span class="g27-kpi-val accent">${focusRatio}%</span><span class="g27-kpi-lbl">التركيز</span></div>
+          <div class="g27-bento-tile gold"><span class="g27-kpi-val gold">${wonDays}</span><span class="g27-kpi-lbl">أيام الانتصار</span></div>
         </div>
 
-        <div class="insight-box">💡 ${esc(leakInsight)}</div>
+        <div class="g27-why-note">${esc(leakInsight)}</div>
 
         ${
           topWorkTags.length > 0 || topWasteTags.length > 0
-            ? `<div class="grid grid-2">
-                 <div class="card">
-                   <h3 class="card-title" style="margin-bottom:0.7rem;">🏷️ هاشتاجات الاستفادة</h3>
+            ? `<div class="grid grid-2" style="gap:0.75rem;">
+                 <div class="g27-panel stack" style="gap:0.65rem;">
+                   <h3 class="g27-sec-title">هاشتاجات الاستفادة</h3>
                    ${
                      topWorkTags.length > 0
                        ? `<div class="bar-list">
@@ -2335,18 +2373,18 @@
                                   <div class="bar-row">
                                     <div class="bar-meta">
                                       <span style="font-weight:700;color:var(--accent-primary);">#${esc(wt.label)}</span>
-                                      <strong>${formatMinutes(wt.minutes)} (${wt.count}×)</strong>
+                                      <strong class="g27-mono">${formatMinutes(wt.minutes)} (${wt.count}×)</strong>
                                     </div>
                                     <div class="bar-track"><div class="bar-fill" style="width:${Math.max(8, pct)}%;"></div></div>
                                   </div>`;
                               })
                               .join('')}
                           </div>`
-                       : '<p class="text-xs text-muted" style="margin:0;">أضف هاشتاجات مثل #ألماني أو #قراءة لتتبع وقتها هنا.</p>'
+                       : '<p class="text-xs text-muted" style="margin:0;">لا توجد هاشتاجات استفادة بعد.</p>'
                    }
                  </div>
-                 <div class="card">
-                   <h3 class="card-title" style="margin-bottom:0.7rem;">🏷️ هاشتاجات تضييع الوقت</h3>
+                 <div class="g27-panel stack" style="gap:0.65rem;">
+                   <h3 class="g27-sec-title">هاشتاجات التشتّت</h3>
                    ${
                      topWasteTags.length > 0
                        ? `<div class="bar-list">
@@ -2357,30 +2395,28 @@
                                   <div class="bar-row">
                                     <div class="bar-meta">
                                       <span style="font-weight:700;color:var(--status-danger);">#${esc(wt.label)}</span>
-                                      <strong style="color:var(--status-danger);">${formatMinutes(wt.minutes)} (${wt.count}×)</strong>
+                                      <strong class="g27-mono" style="color:var(--status-danger);">${formatMinutes(wt.minutes)} (${wt.count}×)</strong>
                                     </div>
                                     <div class="bar-track"><div class="bar-fill g27-waste-fill" style="width:${Math.max(8, pct)}%;"></div></div>
                                   </div>`;
                               })
                               .join('')}
                           </div>`
-                       : '<p class="text-xs text-muted" style="margin:0;">أضف هاشتاجات مثل #فيسبوك أو #يوتيوب عند رصد الوقت الضائع.</p>'
+                       : '<p class="text-xs text-muted" style="margin:0;">لا توجد هاشتاجات تشتّت مسجّلة.</p>'
                    }
                  </div>
                </div>`
             : ''
         }
 
-        <div class="card">
-          <div class="card-header" style="margin-bottom:0.75rem;">
-            <div>
-              <h3 class="card-title">🗓️ خريطة زخم الأيام (آخر 35 يوماً)</h3>
-              <p class="card-subtitle">اضغط على أي يوم للانتقال إلى يومياته مباشرة</p>
-            </div>
+        <div class="g27-panel stack" style="gap:0.65rem;">
+          <div class="g27-panel-head">
+            <h3 class="g27-sec-title">خريطة الزخم (آخر 35 يوماً)</h3>
+            <span class="text-xs text-muted">اضغط أي يوم لفتح يومياته</span>
           </div>
           <div class="g27-mgrid">${cells35.join('')}</div>
           <div class="hm-legend">
-            <span>الضغط على أي مربع يفتح سجل ذلك اليوم</span>
+            <span>التدرّج</span>
             <span class="hm-legend-scale">
               <span class="hm-legend-dot g27-mcell m-won"></span> منتصر
               <span class="hm-legend-dot g27-mcell m-good"></span> مُثمر
@@ -2390,12 +2426,12 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="flex-between" style="margin-bottom:0.5rem;">
-            <h3 class="card-title" style="font-size:var(--text-base);">مقارنة آخر 14 يوماً</h3>
+        <div class="g27-panel stack" style="gap:0.55rem;">
+          <div class="flex-between">
+            <h3 class="g27-sec-title">مقارنة آخر 14 يوماً</h3>
             <div class="flex-row text-xs text-muted" style="gap:0.65rem;">
-              <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--accent-primary);"></span> مُثمر</span>
-              <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--status-danger);"></span> ضائع</span>
+              <span><span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--accent-primary);"></span> مُثمر</span>
+              <span><span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--status-danger);"></span> ضائع</span>
             </div>
           </div>
           <div class="g27-14-chart">
@@ -2416,9 +2452,9 @@
           </div>
         </div>
 
-        <div class="grid grid-2">
-          <div class="card">
-            <h3 class="card-title" style="margin-bottom:0.8rem;">🎯 أين استثمرت وقتك؟</h3>
+        <div class="grid grid-2" style="gap:0.75rem;">
+          <div class="g27-panel stack" style="gap:0.65rem;">
+            <h3 class="g27-sec-title">توزيع الوقت على الأهداف</h3>
             ${
               goalRanks.some((r) => r.minutes > 0)
                 ? `<div class="bar-list">
@@ -2429,20 +2465,20 @@
                          (r) => `
                          <div class="bar-row">
                            <div class="bar-meta">
-                             <span>${getPillarObj(r.goal.pillar).icon} ${esc(r.goal.title)}</span>
-                             <strong>${formatMinutes(r.minutes)} (${r.pct}%)</strong>
+                             <span>${esc(r.goal.title)}</span>
+                             <strong class="g27-mono">${formatMinutes(r.minutes)} (${r.pct}%)</strong>
                            </div>
                            <div class="bar-track"><div class="bar-fill" style="width:${Math.max(6, r.pct)}%;"></div></div>
                          </div>`
                        )
                        .join('')}
                    </div>`
-                : '<p class="text-sm text-muted" style="margin:0;">لم تُسجّل ساعات عمل في هذا النطاق بعد.</p>'
+                : '<p class="text-xs text-muted" style="margin:0;">لم تُسجّل ساعات عمل في هذا النطاق بعد.</p>'
             }
           </div>
 
-          <div class="card">
-            <h3 class="card-title" style="margin-bottom:0.8rem;">⏳ كاشف تسريب الوقت</h3>
+          <div class="g27-panel stack" style="gap:0.65rem;">
+            <h3 class="g27-sec-title">كاشف تسريب الوقت</h3>
             ${
               wasteRanks.length > 0
                 ? `<div class="bar-list">
@@ -2453,36 +2489,34 @@
                          <div class="bar-row">
                            <div class="bar-meta">
                              <span>${esc(w.label)}</span>
-                             <strong style="color:var(--status-danger);">${formatMinutes(w.minutes)} (${w.pct}%)</strong>
+                             <strong class="g27-mono" style="color:var(--status-danger);">${formatMinutes(w.minutes)} (${w.pct}%)</strong>
                            </div>
                            <div class="bar-track"><div class="bar-fill g27-waste-fill" style="width:${Math.max(6, w.pct)}%;"></div></div>
                          </div>`
                        )
                        .join('')}
                    </div>`
-                : '<p class="text-sm text-muted" style="margin:0;">لا يوجد وقت ضائع مسجّل في هذا النطاق — ممتاز!</p>'
+                : '<p class="text-xs text-muted" style="margin:0;">لا يوجد وقت ضائع مسجّل في هذا النطاق.</p>'
             }
           </div>
         </div>
 
         ${
           neglected.length > 0
-            ? `<div class="card" style="border-inline-start:4px solid var(--status-warning);">
-                 <h3 class="card-title" style="margin-bottom:0.65rem;">⚠️ رادار الأهداف المهملة</h3>
-                 <div class="stack" style="gap:0.5rem;">
-                   ${neglected
-                     .map(
-                       (n) => `
-                       <div class="flex-between" style="padding:0.55rem 0.75rem;background:var(--bg-surface-soft);border-radius:10px;">
-                         <div>
-                           <strong class="text-sm">${getPillarObj(n.goal.pillar).icon} ${esc(n.goal.title)}</strong>
-                           <div class="text-xs text-muted">${n.neverWorked ? 'لم تبدأ العمل الفعلي عليه بعد' : `لم يُعمل عليه منذ ${n.daysIdle} أيام`}</div>
-                         </div>
-                         <button type="button" class="btn btn-sm btn-secondary" data-g27-open-goal="${esc(n.goal.id)}">افتح خطته ←</button>
-                       </div>`
-                     )
-                     .join('')}
-                 </div>
+            ? `<div class="g27-panel stack" style="gap:0.55rem;border-inline-start:2px solid var(--status-warning);">
+                 <h3 class="g27-sec-title">أهداف تحتاج التفاتة</h3>
+                 ${neglected
+                   .map(
+                     (n) => `
+                     <div class="flex-between" style="padding:0.45rem 0;border-top:1px solid var(--border-subtle);">
+                       <div>
+                         <strong class="text-sm">${esc(n.goal.title)}</strong>
+                         <div class="text-xs text-muted">${n.neverWorked ? 'لم يبدأ العمل الفعلي عليه بعد' : `متوقف منذ ${n.daysIdle} أيام`}</div>
+                       </div>
+                       <button type="button" class="g27-ghost-link" data-g27-open-goal="${esc(n.goal.id)}">فتح ←</button>
+                     </div>`
+                   )
+                   .join('')}
                </div>`
             : ''
         }
@@ -2523,10 +2557,10 @@
 
     _host.innerHTML = `
       <div class="g27-tabs-bar">
-        <button type="button" class="nav-tab ${_activeTab === 'today' ? 'active' : ''}" data-g27-tab="today">🎯 اليوم</button>
-        <button type="button" class="nav-tab ${_activeTab === 'goals' ? 'active' : ''}" data-g27-tab="goals">🏔️ أهداف 2027 <span class="tab-badge">${activeGoalsCount}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'diary' ? 'active' : ''}" data-g27-tab="diary">📓 ماذا فعلت اليوم <span class="tab-badge">${todayLogsCount}</span></button>
-        <button type="button" class="nav-tab ${_activeTab === 'tracking' ? 'active' : ''}" data-g27-tab="tracking">📈 التتبّع والتحليل</button>
+        <button type="button" class="nav-tab ${_activeTab === 'today' ? 'active' : ''}" data-g27-tab="today">اليوم</button>
+        <button type="button" class="nav-tab ${_activeTab === 'goals' ? 'active' : ''}" data-g27-tab="goals">الأهداف <span class="tab-badge">${activeGoalsCount}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'diary' ? 'active' : ''}" data-g27-tab="diary">يومياتي <span class="tab-badge">${todayLogsCount}</span></button>
+        <button type="button" class="nav-tab ${_activeTab === 'tracking' ? 'active' : ''}" data-g27-tab="tracking">التتبّع</button>
       </div>
       ${body}
     `;
@@ -2583,14 +2617,26 @@
         return;
       }
 
-      // أحداث «☑️ مهمات اليوم» (بديل مؤقت التركيز)
+      // أحداث «مهمات اليوم» والأهداف الفرعية القابلة للطي
+      if (t.closest('#g27-tt-opts-toggle')) {
+        _todayTaskOptsOpen = !_todayTaskOptsOpen;
+        _host.querySelector('#g27-tt-opts-drawer')?.classList.toggle('hidden', !_todayTaskOptsOpen);
+        _host.querySelector('#g27-tt-opts-toggle')?.classList.toggle('active', _todayTaskOptsOpen || Boolean(_todayTaskStar || _todayTaskGoalId));
+        return;
+      }
+
+      if (t.closest('#g27-sg-meta-toggle')) {
+        _subgoalQuickMetaOpen = !_subgoalQuickMetaOpen;
+        _host.querySelector('#g27-sg-meta-drawer')?.classList.toggle('hidden', !_subgoalQuickMetaOpen);
+        _host.querySelector('#g27-sg-meta-toggle')?.classList.toggle('active', _subgoalQuickMetaOpen);
+        return;
+      }
+
       if (t.closest('#g27-tt-star-btn')) {
         _todayTaskStar = !_todayTaskStar;
         const btn = _host.querySelector('#g27-tt-star-btn');
-        if (btn) {
-          btn.classList.toggle('btn-gold', _todayTaskStar);
-          btn.classList.toggle('btn-secondary', !_todayTaskStar);
-        }
+        if (btn) btn.classList.toggle('active', _todayTaskStar);
+        _host.querySelector('#g27-tt-opts-toggle')?.classList.toggle('active', _todayTaskOptsOpen || Boolean(_todayTaskStar || _todayTaskGoalId));
         return;
       }
 
@@ -3257,10 +3303,7 @@
         inp.value = '';
         _todayTaskStar = false;
         const starBtn = _host.querySelector('#g27-tt-star-btn');
-        if (starBtn) {
-          starBtn.classList.remove('btn-gold');
-          starBtn.classList.add('btn-secondary');
-        }
+        if (starBtn) starBtn.classList.remove('active');
         _core.ui.haptic(14);
         patchTodayTasksCardOnly();
         await _core.storage.save(_data);
@@ -3633,8 +3676,8 @@
     id: 'goals2027',
     name: 'أهداف 2027',
     subtitle: 'الأهداف، الخطط التفصيلية، ومهمات ويوميات التركيز',
-    icon: '🎯',
-    version: '1.3.0',
+    icon: '◎',
+    version: '1.5.0',
     accent: '#0F6B7A',
     accentHover: '#0B5562',
     accentDark: '#4DC4D6',
@@ -3643,196 +3686,901 @@
     accentBorder: 'rgba(15, 107, 122, 0.28)',
 
     styles: `
+      [data-platform="goals2027"] {
+        padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 6rem);
+      }
+      [data-platform="goals2027"] .g27-page-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 1.15rem;
+      }
+      [data-platform="goals2027"] .g27-mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
       [data-platform="goals2027"] .g27-tabs-bar {
         display: flex;
         gap: 0.45rem;
         overflow-x: auto;
         padding-bottom: 0.35rem;
-        margin-bottom: 0.85rem;
+        margin-bottom: 1rem;
         scrollbar-width: none;
       }
       [data-platform="goals2027"] .g27-tabs-bar::-webkit-scrollbar { display: none; }
       @media (max-width: 720px) {
         [data-platform="goals2027"] .g27-tabs-bar { display: none; }
       }
-      [data-platform="goals2027"] .g27-top-strip {
+
+      /* ====================================================================
+         1. Sculpted Luxury Minimalist Surfaces (Light, Dark, AMOLED)
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-panel {
+        position: relative;
+        overflow: hidden;
         background: var(--bg-surface);
         border: 1px solid var(--border-subtle);
-        border-inline-start: 4px solid var(--accent-primary);
-        border-radius: var(--radius-lg);
-        padding: 0.78rem 0.95rem;
-        box-shadow: var(--shadow-xs);
+        border-radius: 22px;
+        padding: 1.15rem 1.2rem;
+        box-shadow: 0 4px 20px rgba(15, 28, 25, 0.045), 0 1px 2px rgba(15, 28, 25, 0.03);
+      }
+      [data-theme="dark"] [data-platform="goals2027"] .g27-panel,
+      [data-theme="amoled"] [data-platform="goals2027"] .g27-panel {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.32);
+      }
+      [data-platform="goals2027"] .g27-panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+      }
+      [data-platform="goals2027"] .g27-sec-title {
+        margin: 0;
+        font-size: var(--text-base);
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.015em;
+      }
+      [data-platform="goals2027"] .g27-sec-title-lg {
+        margin: 0;
+        font-size: calc(1.06rem * var(--font-scale));
+        font-weight: 800;
+        color: var(--text-primary);
+        letter-spacing: -0.02em;
+      }
+      [data-platform="goals2027"] .g27-count-mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--text-muted);
+      }
+      [data-platform="goals2027"] .g27-count-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 22px;
+        padding: 0 0.48rem;
+        border-radius: var(--radius-pill);
+        background: var(--bg-surface-soft);
+        border: 1px solid var(--border-subtle);
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+      }
+      [data-platform="goals2027"] .g27-add-pill-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.34rem 0.85rem;
+        border-radius: var(--radius-pill);
+        background: var(--accent-primary-soft);
+        border: 1px solid var(--accent-primary-border);
+        color: var(--accent-primary);
+        font-size: var(--text-xs);
+        font-weight: 700;
+        transition: all var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-add-pill-btn:hover {
+        background: var(--accent-primary);
+        color: #FAF9F7;
+        border-color: var(--accent-primary);
+      }
+      [data-platform="goals2027"] .g27-ghost-link {
+        font-size: var(--text-xs);
+        font-weight: 600;
+        color: var(--text-secondary);
+        padding: 0.25rem 0.5rem;
+        border-radius: 8px;
+        transition: color var(--dur-fast) var(--ease-calm), background var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-ghost-link:hover {
+        background: var(--bg-surface-soft);
+        color: var(--text-primary);
+      }
+      [data-platform="goals2027"] .g27-ghost-link.primary {
+        color: var(--accent-primary);
+        font-weight: 700;
+      }
+      [data-platform="goals2027"] .g27-soft-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.22rem 0.65rem;
+        border-radius: var(--radius-pill);
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: var(--bg-surface-soft);
+        color: var(--text-secondary);
+      }
+      [data-platform="goals2027"] .g27-soft-badge.accent {
+        background: var(--accent-primary-soft);
+        color: var(--accent-primary);
+      }
+      [data-platform="goals2027"] .g27-soft-badge.gold {
+        background: var(--accent-gold-soft);
+        color: var(--accent-gold);
+      }
+      [data-platform="goals2027"] .g27-soft-badge.danger {
+        background: var(--status-danger-soft);
+        color: var(--status-danger);
+      }
+
+      /* ====================================================================
+         2. SIGNATURE SCULPTED GOAL CARDS (Large, Airy, High-Craft Minimal)
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-goals-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 0.8rem;
+      }
+      [data-platform="goals2027"] .g27-goal-card {
+        position: relative;
+        overflow: hidden;
+        min-height: 146px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 1.2rem 1.3rem 1.15rem;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 22px;
+        box-shadow: 0 8px 26px rgba(15, 107, 122, 0.065), 0 1px 3px rgba(15, 28, 25, 0.04);
+        cursor: pointer;
+        transition: transform var(--dur-normal) var(--ease-calm),
+                    border-color var(--dur-normal) var(--ease-calm),
+                    box-shadow var(--dur-normal) var(--ease-calm);
+      }
+      [data-theme="dark"] [data-platform="goals2027"] .g27-goal-card,
+      [data-theme="amoled"] [data-platform="goals2027"] .g27-goal-card {
+        background: linear-gradient(155deg, var(--bg-surface) 0%, var(--bg-surface-soft) 100%);
+        border-color: rgba(77, 196, 214, 0.16);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.42);
+      }
+      [data-platform="goals2027"] .g27-goal-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--accent-primary-border);
+        box-shadow: 0 12px 32px rgba(15, 107, 122, 0.11), 0 2px 6px rgba(15, 28, 25, 0.05);
+      }
+      [data-platform="goals2027"] .g27-goal-card:active {
+        transform: scale(0.988);
+      }
+      [data-platform="goals2027"] .g27-goal-card.is-completed {
+        border-color: var(--status-success-border);
+      }
+      [data-platform="goals2027"] .g27-goal-aura {
+        position: absolute;
+        top: -42px;
+        inset-inline-end: -42px;
+        width: 155px;
+        height: 155px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(15, 107, 122, 0.09) 0%, rgba(15, 107, 122, 0) 72%);
+        pointer-events: none;
+      }
+      [data-theme="dark"] [data-platform="goals2027"] .g27-goal-aura,
+      [data-theme="amoled"] [data-platform="goals2027"] .g27-goal-aura {
+        background: radial-gradient(circle, rgba(77, 196, 214, 0.13) 0%, rgba(77, 196, 214, 0) 72%);
+      }
+      [data-platform="goals2027"] .g27-goal-top {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+      }
+      [data-platform="goals2027"] .g27-goal-index-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.24rem 0.65rem;
+        border-radius: var(--radius-pill);
+        background: var(--bg-surface-soft);
+        border: 1px solid var(--border-subtle);
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--text-secondary);
+      }
+      [data-platform="goals2027"] .g27-goal-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent-primary);
+      }
+      [data-platform="goals2027"] .g27-goal-card.is-pinned .g27-goal-dot {
+        background: var(--accent-gold);
+      }
+      [data-platform="goals2027"] .g27-goal-card.is-completed .g27-goal-dot {
+        background: var(--status-success);
+      }
+      [data-platform="goals2027"] .g27-ring-wrap {
+        position: relative;
+        width: 46px;
+        height: 46px;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+      [data-platform="goals2027"] .g27-ring-svg {
+        width: 46px;
+        height: 46px;
+        transform: rotate(-90deg);
+      }
+      [data-platform="goals2027"] .g27-ring-track {
+        fill: none;
+        stroke: var(--bg-surface-muted);
+        stroke-width: 3.2;
+      }
+      [data-platform="goals2027"] .g27-ring-fill {
+        fill: none;
+        stroke: var(--accent-primary);
+        stroke-width: 3.2;
+        stroke-linecap: round;
+        transition: stroke-dashoffset var(--dur-slow) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-goal-card.is-completed .g27-ring-fill {
+        stroke: var(--status-success);
+      }
+      [data-platform="goals2027"] .g27-ring-label {
+        position: absolute;
+        font-size: 0.66rem;
+        font-weight: 800;
+        color: var(--text-primary);
+      }
+      [data-platform="goals2027"] .g27-goal-title {
+        position: relative;
+        z-index: 1;
+        margin: 0.85rem 0 1.05rem;
+        font-size: calc(1.2rem * var(--font-scale));
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.48;
+        letter-spacing: -0.015em;
+      }
+      [data-platform="goals2027"] .g27-goal-foot {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      [data-platform="goals2027"] .g27-goal-bar-track {
+        flex: 1;
+        height: 4.5px;
+        border-radius: var(--radius-pill);
+        background: var(--bg-surface-muted);
+        overflow: hidden;
+      }
+      [data-platform="goals2027"] .g27-goal-bar-fill {
+        height: 100%;
+        border-radius: var(--radius-pill);
+        background: linear-gradient(90deg, var(--accent-primary) 0%, #3CB9CC 100%);
+        transition: width var(--dur-slow) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-goal-card.is-completed .g27-goal-bar-fill {
+        background: var(--status-success);
+      }
+      [data-platform="goals2027"] .g27-goal-enter-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--bg-surface-soft);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-secondary);
+        display: grid;
+        place-items: center;
+        font-size: 0.85rem;
+        flex-shrink: 0;
+        transition: all var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-goal-card:hover .g27-goal-enter-btn {
+        background: var(--accent-primary);
+        border-color: var(--accent-primary);
+        color: #FFFFFF;
+        transform: translateX(-2px);
+      }
+
+      /* ====================================================================
+         3. Thin Progress Tracks
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-thin-track {
+        height: 4px;
+        border-radius: var(--radius-pill);
+        background: var(--bg-surface-muted);
+        overflow: hidden;
+      }
+      [data-platform="goals2027"] .g27-thin-fill {
+        height: 100%;
+        border-radius: var(--radius-pill);
+        background: var(--accent-primary);
+        transition: width var(--dur-slow) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-thin-fill.gradient {
+        background: linear-gradient(90deg, var(--accent-primary) 0%, #3CB9CC 100%);
+      }
+      [data-platform="goals2027"] .g27-thin-fill.muted {
+        background: var(--text-muted);
+        opacity: 0.52;
+      }
+
+      /* ====================================================================
+         4. Today's Tasks Card (Sculpted, Serene, Direct)
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-today-tasks-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+      }
+      [data-platform="goals2027"] .g27-tt-form {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
       }
-      [data-platform="goals2027"] .g27-strip-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-      [data-platform="goals2027"] .g27-strip-year { font-size: var(--text-sm); color: var(--text-primary); }
-      [data-platform="goals2027"] .g27-strip-bars { display: flex; align-items: center; gap: 0.55rem; }
-      [data-platform="goals2027"] .g27-strip-metrics { display: flex; align-items: center; gap: 0.38rem; flex-wrap: wrap; }
-      [data-platform="goals2027"] .g27-streak-badge {
-        display: inline-flex;
+      [data-platform="goals2027"] .g27-inline-capture {
+        display: flex;
         align-items: center;
-        gap: 0.25rem;
-        padding: 0.24rem 0.65rem;
-        border-radius: var(--radius-pill);
-        background: var(--accent-gold-soft);
-        border: 1px solid var(--accent-gold-border);
-        color: var(--accent-gold);
-        font-size: var(--text-xs);
-        font-weight: 800;
-        white-space: nowrap;
+        gap: 0.38rem;
+        background: var(--bg-surface-soft);
+        border: 1px solid var(--border-subtle);
+        border-radius: 15px;
+        padding: 0.32rem 0.42rem 0.32rem 0.32rem;
+        transition: border-color var(--dur-fast) var(--ease-calm), box-shadow var(--dur-fast) var(--ease-calm), background var(--dur-fast) var(--ease-calm);
       }
-      [data-platform="goals2027"] .g27-clean-track { height: 7px; border-radius: var(--radius-pill); background: var(--bg-surface-muted); overflow: hidden; }
-      [data-platform="goals2027"] .g27-clean-fill { height: 100%; border-radius: var(--radius-pill); background: var(--accent-primary); transition: width var(--dur-slow) var(--ease-calm); }
-      [data-platform="goals2027"] .g27-stat-pill { font-size: 0.72rem; padding: 0.18rem 0.58rem; border-radius: var(--radius-pill); font-weight: 600; }
-      [data-platform="goals2027"] .g27-stat-pill.good { background: var(--status-success-soft); color: var(--status-success); }
-      [data-platform="goals2027"] .g27-stat-pill.bad { background: var(--status-danger-soft); color: var(--status-danger); }
-      [data-platform="goals2027"] .g27-stat-pill.neutral { background: var(--bg-surface-muted); color: var(--text-secondary); }
-      [data-platform="goals2027"] .g27-today-tasks-card { padding: 0.95rem 1.05rem; }
-      [data-platform="goals2027"] .g27-tt-edit-row { display: flex; align-items: center; gap: 0.35rem; }
+      [data-platform="goals2027"] .g27-inline-capture:focus-within {
+        border-color: var(--accent-primary-border);
+        background: var(--bg-surface);
+        box-shadow: 0 0 0 3px var(--accent-primary-soft);
+      }
+      [data-platform="goals2027"] .g27-inline-input {
+        flex: 1;
+        min-width: 0;
+        border: none;
+        background: transparent;
+        color: var(--text-primary);
+        font-size: var(--text-sm);
+        padding: 0.42rem 0.5rem;
+        outline: none;
+      }
+      [data-platform="goals2027"] .g27-inline-input::placeholder {
+        color: var(--text-muted);
+      }
+      [data-platform="goals2027"] .g27-inline-opt-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        color: var(--text-muted);
+        display: grid;
+        place-items: center;
+        font-size: 1rem;
+        flex-shrink: 0;
+        transition: all var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-inline-opt-btn:hover,
+      [data-platform="goals2027"] .g27-inline-opt-btn.active {
+        background: var(--accent-primary-soft);
+        color: var(--accent-primary);
+      }
+      [data-platform="goals2027"] .g27-inline-submit {
+        height: 34px;
+        padding: 0 0.9rem;
+        border-radius: 11px;
+        background: var(--accent-primary);
+        color: #FAF9F7;
+        font-size: var(--text-xs);
+        font-weight: 700;
+        flex-shrink: 0;
+        box-shadow: 0 2px 8px rgba(15, 107, 122, 0.2);
+        transition: background var(--dur-fast) var(--ease-calm), transform var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-inline-submit:hover { background: var(--accent-primary-hover); }
+      [data-platform="goals2027"] .g27-inline-submit:active { transform: scale(0.96); }
+      [data-platform="goals2027"] .g27-tt-opts-drawer {
+        display: flex;
+        align-items: center;
+        gap: 0.42rem;
+        flex-wrap: wrap;
+        padding: 0.1rem 0.05rem;
+      }
+      [data-platform="goals2027"] .g27-chip-toggle {
+        padding: 0.26rem 0.68rem;
+        border-radius: var(--radius-pill);
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-surface-soft);
+        color: var(--text-secondary);
+        font-size: var(--text-xs);
+        font-weight: 600;
+      }
+      [data-platform="goals2027"] .g27-chip-toggle.active {
+        border-color: var(--accent-primary-border);
+        background: var(--accent-primary-soft);
+        color: var(--accent-primary);
+      }
+      [data-platform="goals2027"] .g27-compact-select {
+        flex: 1;
+        min-width: 140px;
+        min-height: 34px;
+        padding: 0.22rem 0.6rem;
+        font-size: var(--text-xs);
+        border-radius: 10px;
+      }
+      [data-platform="goals2027"] .g27-tt-list {
+        display: flex;
+        flex-direction: column;
+      }
+      [data-platform="goals2027"] .g27-tt-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        font-size: var(--text-xs);
+        color: var(--text-muted);
+        padding: 0.65rem 0.4rem 0.25rem;
+      }
+      [data-platform="goals2027"] .g27-empty-glyph {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--accent-primary-soft);
+        color: var(--accent-primary);
+        display: grid;
+        place-items: center;
+        font-size: 0.68rem;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+      [data-platform="goals2027"] .g27-tt-row,
+      [data-platform="goals2027"] .g27-sub-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.7rem;
+        padding: 0.72rem 0.2rem;
+        border-top: 1px solid var(--border-subtle);
+      }
+      [data-platform="goals2027"] .g27-tt-row:first-child,
+      [data-platform="goals2027"] .g27-sub-row:first-child {
+        border-top: none;
+        padding-top: 0.25rem;
+      }
+      [data-platform="goals2027"] .g27-tt-row:last-child,
+      [data-platform="goals2027"] .g27-sub-row:last-child {
+        padding-bottom: 0.1rem;
+      }
+      [data-platform="goals2027"] .g27-tt-row.done .g27-tt-text,
+      [data-platform="goals2027"] .g27-sub-row.done .g27-tt-text {
+        text-decoration: line-through;
+        color: var(--text-muted);
+      }
+      [data-platform="goals2027"] .g27-check {
+        width: 21px;
+        height: 21px;
+        margin-top: 2px;
+        border-radius: 50%;
+        border: 1.6px solid var(--border-strong);
+        background: transparent;
+        color: #FFFFFF;
+        display: grid;
+        place-items: center;
+        font-size: 0.72rem;
+        font-weight: 800;
+        flex-shrink: 0;
+        transition: all var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-tt-row.done .g27-check,
+      [data-platform="goals2027"] .g27-sub-row.done .g27-check {
+        background: var(--accent-primary);
+        border-color: var(--accent-primary);
+        box-shadow: 0 2px 6px rgba(15, 107, 122, 0.25);
+      }
+      [data-platform="goals2027"] .g27-tt-body,
+      [data-platform="goals2027"] .g27-task-body {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.18rem;
+      }
+      [data-platform="goals2027"] .g27-tt-text {
+        font-size: var(--text-sm);
+        color: var(--text-primary);
+        line-height: 1.5;
+        word-break: break-word;
+      }
+      [data-platform="goals2027"] .g27-prio-dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent-gold);
+        margin-inline-end: 0.35rem;
+        vertical-align: middle;
+      }
+      [data-platform="goals2027"] .g27-tt-goal-tag {
+        font-size: 0.7rem;
+        color: var(--accent-primary);
+        font-weight: 600;
+      }
+      [data-platform="goals2027"] .g27-tt-edit-row {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.45rem 0;
+      }
+      [data-platform="goals2027"] .g27-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.18rem;
+        flex-shrink: 0;
+      }
+      [data-platform="goals2027"] .g27-icon-act {
+        width: 29px;
+        height: 29px;
+        border-radius: 9px;
+        color: var(--text-muted);
+        display: grid;
+        place-items: center;
+        font-size: 0.84rem;
+        transition: all var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-icon-act:hover {
+        background: var(--bg-surface-soft);
+        color: var(--text-primary);
+      }
+      [data-platform="goals2027"] .g27-icon-act.danger:hover {
+        background: var(--status-danger-soft);
+        color: var(--status-danger);
+      }
+      [data-platform="goals2027"] .g27-task-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        flex-wrap: wrap;
+        font-size: 0.7rem;
+        color: var(--text-muted);
+      }
+      [data-platform="goals2027"] .g27-meta-tag {
+        padding: 0.06rem 0.48rem;
+        border-radius: 6px;
+        background: var(--bg-surface-soft);
+        color: var(--text-secondary);
+        font-weight: 600;
+      }
+      [data-platform="goals2027"] .g27-meta-tag.gold { background: var(--accent-gold-soft); color: var(--accent-gold); }
+      [data-platform="goals2027"] .g27-meta-tag.danger { background: var(--status-danger-soft); color: var(--status-danger); }
+
+      /* ====================================================================
+         5. Bento KPI Tiles (Year Progress Bottom Card & Tracking Tab)
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-bento-kpis {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      [data-platform="goals2027"] .g27-bento-kpis.cols-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      [data-platform="goals2027"] .g27-bento-tile {
+        padding: 0.78rem 0.5rem;
+        border-radius: 15px;
+        background: var(--bg-surface-soft);
+        border: 1px solid var(--border-subtle);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 0.16rem;
+        transition: all var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-bento-tile.clickable:hover {
+        border-color: var(--accent-primary-border);
+        background: var(--bg-surface);
+      }
+      [data-platform="goals2027"] .g27-kpi-val {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        line-height: 1.2;
+      }
+      [data-platform="goals2027"] .g27-kpi-val.good { color: var(--status-success); }
+      [data-platform="goals2027"] .g27-kpi-val.bad { color: var(--status-danger); }
+      [data-platform="goals2027"] .g27-kpi-val.accent { color: var(--accent-primary); }
+      [data-platform="goals2027"] .g27-kpi-val.gold { color: var(--accent-gold); }
+      [data-platform="goals2027"] .g27-kpi-lbl {
+        font-size: 0.69rem;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      @media (max-width: 520px) {
+        [data-platform="goals2027"] .g27-bento-kpis:not(.cols-3) {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* Year Progress Executive Card (Bottom of Today Screen) */
+      [data-platform="goals2027"] .g27-year-card {
+        padding: 1.2rem 1.25rem;
+      }
+      [data-platform="goals2027"] .g27-year-aura {
+        position: absolute;
+        bottom: -55px;
+        inset-inline-start: -45px;
+        width: 180px;
+        height: 180px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(15, 107, 122, 0.08) 0%, rgba(15, 107, 122, 0) 70%);
+        pointer-events: none;
+      }
+
+      /* ====================================================================
+         6. Interactive Check-in Tactile Card
+         ==================================================================== */
       [data-platform="goals2027"] .g27-checkin-card {
-        background: linear-gradient(145deg, var(--bg-surface) 0%, var(--accent-primary-soft) 100%);
-        border: 1px solid var(--accent-primary-border);
-        border-radius: var(--radius-lg);
-        padding: 0.95rem 1.05rem;
-        box-shadow: var(--shadow-sm);
+        border-color: var(--accent-primary-border);
       }
       [data-platform="goals2027"] .g27-ci-collapsed-bar {
         width: 100%;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.6rem;
-        padding: 0.72rem 0.95rem;
-        border-radius: var(--radius-lg);
-        background: var(--accent-primary-soft);
-        border: 1px dashed var(--accent-primary-border);
+        gap: 0.7rem;
+        padding: 0.92rem 1.15rem;
+        border-radius: 20px;
+        background: var(--bg-surface);
+        border: 1px solid var(--accent-primary-border);
+        box-shadow: 0 4px 18px rgba(15, 107, 122, 0.06);
         color: var(--text-primary);
-        font-size: var(--text-sm);
+        transition: transform var(--dur-fast) var(--ease-calm), box-shadow var(--dur-fast) var(--ease-calm), border-color var(--dur-fast) var(--ease-calm);
       }
-      [data-platform="goals2027"] .g27-ci-options { display: flex; flex-direction: column; gap: 0.45rem; }
+      [data-platform="goals2027"] .g27-ci-collapsed-bar:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 24px rgba(15, 107, 122, 0.10);
+      }
+      [data-platform="goals2027"] .g27-ci-collapsed-left {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      [data-platform="goals2027"] .g27-ci-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent-primary);
+        box-shadow: 0 0 0 4px var(--accent-primary-soft);
+        flex-shrink: 0;
+      }
+      [data-platform="goals2027"] .g27-ci-collapsed-title {
+        font-size: var(--text-sm);
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+      [data-platform="goals2027"] .g27-ci-pill-cta {
+        padding: 0.28rem 0.72rem;
+        border-radius: var(--radius-pill);
+        background: var(--accent-primary-soft);
+        color: var(--accent-primary);
+        font-size: var(--text-xs);
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+      [data-platform="goals2027"] .g27-ci-options { display: flex; flex-direction: column; gap: 0.5rem; }
       [data-platform="goals2027"] .g27-ci-choice {
         width: 100%;
         display: flex;
         align-items: center;
-        gap: 0.7rem;
-        padding: 0.68rem 0.85rem;
-        border-radius: var(--radius-md);
-        background: var(--bg-surface);
+        gap: 0.75rem;
+        padding: 0.78rem 0.95rem;
+        border-radius: 15px;
+        background: var(--bg-surface-soft);
         border: 1px solid var(--border-subtle);
         text-align: right;
+        transition: all var(--dur-fast) var(--ease-calm);
       }
-      [data-platform="goals2027"] .g27-ci-choice.primary { border-inline-start: 4px solid var(--accent-primary); }
-      [data-platform="goals2027"] .g27-ci-choice.warn { border-inline-start: 4px solid var(--status-danger); }
-      [data-platform="goals2027"] .g27-ci-choice.neutral { border-inline-start: 4px solid var(--status-info); }
-      [data-platform="goals2027"] .g27-ci-ico { font-size: 1.25rem; flex-shrink: 0; }
+      [data-platform="goals2027"] .g27-ci-choice:hover { border-color: var(--accent-primary-border); background: var(--bg-surface); }
+      [data-platform="goals2027"] .g27-ci-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+      [data-platform="goals2027"] .g27-ci-dot.primary { background: var(--accent-primary); }
+      [data-platform="goals2027"] .g27-ci-dot.warn { background: var(--status-danger); }
+      [data-platform="goals2027"] .g27-ci-dot.neutral { background: var(--status-info); }
       [data-platform="goals2027"] .g27-ci-choice strong { display: block; font-size: var(--text-sm); color: var(--text-primary); }
       [data-platform="goals2027"] .g27-ci-choice small { display: block; font-size: 0.7rem; color: var(--text-muted); }
-      [data-platform="goals2027"] .g27-tag-sug {
-        padding: 0.18rem 0.56rem;
-        border-radius: var(--radius-pill);
-        background: var(--bg-surface-soft);
-        border: 1px solid var(--border-subtle);
-        color: var(--text-secondary);
-        font-size: 0.72rem;
-        font-weight: 600;
-      }
-      [data-platform="goals2027"] .g27-tag-sug:hover { border-color: var(--accent-primary-border); color: var(--accent-primary); }
-      [data-platform="goals2027"] .g27-quick-log-icon {
-        width: 28px;
-        height: 28px;
-        border-radius: 9px;
-        background: var(--accent-primary-soft);
-        border: 1px solid var(--accent-primary-border);
-        color: var(--accent-primary);
-        display: grid;
-        place-items: center;
-        font-size: 0.85rem;
-      }
-      [data-platform="goals2027"] .g27-quick-log-icon:hover { background: var(--accent-primary); color: #FFFFFF; }
-      [data-platform="goals2027"] .g27-goal-card {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: var(--radius-lg);
-        padding: 0.92rem 1rem;
-        box-shadow: var(--shadow-xs);
-        cursor: pointer;
-        transition: border-color var(--dur-fast) var(--ease-calm), box-shadow var(--dur-fast) var(--ease-calm);
-      }
-      [data-platform="goals2027"] .g27-goal-card:hover { border-color: var(--accent-primary-border); box-shadow: var(--shadow-sm); }
-      [data-platform="goals2027"] .g27-goal-card.is-completed { border-color: var(--status-success-border); }
-      [data-platform="goals2027"] .g27-goal-title { font-size: var(--text-base); font-weight: 700; margin: 0 0 0.2rem; line-height: 1.38; }
-      [data-platform="goals2027"] .g27-goal-why { font-size: var(--text-xs); color: var(--text-secondary); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      [data-platform="goals2027"] .g27-pct-pill {
-        font-family: var(--font-mono);
-        font-size: var(--text-xs);
-        font-weight: 800;
-        color: var(--accent-primary);
-        background: var(--accent-primary-soft);
-        padding: 0.16rem 0.55rem;
-        border-radius: var(--radius-pill);
-      }
-      [data-platform="goals2027"] .g27-detail-hero {
-        background: linear-gradient(135deg, var(--accent-primary), #0A4652);
-        color: #F4F9FA;
-        border-radius: var(--radius-lg);
-        padding: 1.15rem 1.25rem;
+
+      /* ====================================================================
+         7. Goal Detail Hero Card (Signature Deep Teal Obsidian Aesthetic)
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-detail-hero-card {
+        position: relative;
+        overflow: hidden;
+        border-radius: 22px;
+        padding: 1.3rem 1.35rem;
+        background: linear-gradient(140deg, #0F6B7A 0%, #094651 100%);
+        color: #F4FAFB;
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.9rem;
+        box-shadow: 0 12px 30px rgba(15, 107, 122, 0.22);
       }
-      [data-platform="goals2027"] .g27-hero-track { height: 8px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.22); overflow: hidden; }
-      [data-platform="goals2027"] .g27-hero-fill { height: 100%; border-radius: var(--radius-pill); background: #8BE6F3; transition: width var(--dur-slow) var(--ease-calm); }
-      [data-platform="goals2027"] .g27-hero-pill { padding: 0.24rem 0.65rem; border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.14); }
-      [data-platform="goals2027"] .g27-hero-pill.active { background: #FFFFFF; color: #0B5562; }
-      [data-platform="goals2027"] .g27-hero-cta { padding: 0.34rem 0.85rem; border-radius: var(--radius-pill); background: #F4F9FA; color: #0B5562; font-size: var(--text-xs); font-weight: 800; }
-      [data-platform="goals2027"] .g27-task-row {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.65rem;
-        padding: 0.65rem 0.8rem;
-        border-radius: var(--radius-md);
+      [data-theme="dark"] [data-platform="goals2027"] .g27-detail-hero-card,
+      [data-theme="amoled"] [data-platform="goals2027"] .g27-detail-hero-card {
+        background: linear-gradient(145deg, #0F3942 0%, #081C21 100%);
+        border: 1px solid rgba(77, 196, 214, 0.24);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.5);
+      }
+      [data-platform="goals2027"] .g27-detail-hero-glow {
+        position: absolute;
+        top: -50px;
+        inset-inline-start: -30px;
+        width: 190px;
+        height: 190px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(139, 230, 243, 0.24) 0%, rgba(139, 230, 243, 0) 70%);
+        pointer-events: none;
+      }
+      [data-platform="goals2027"] .g27-hero-kicker {
+        font-size: 0.72rem;
+        opacity: 0.78;
+        margin-bottom: 0.12rem;
+      }
+      [data-platform="goals2027"] .g27-hero-pct {
+        font-size: 1.95rem;
+        font-weight: 800;
+        line-height: 1.1;
+        color: #FFFFFF;
+      }
+      [data-platform="goals2027"] .g27-hero-time {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #FFFFFF;
+      }
+      [data-platform="goals2027"] .g27-hero-time-sub {
+        font-size: 0.78rem;
+        opacity: 0.72;
+        font-weight: 500;
+      }
+      [data-platform="goals2027"] .g27-hero-bar-track {
+        height: 6px;
+        border-radius: var(--radius-pill);
+        background: rgba(255, 255, 255, 0.18);
+        overflow: hidden;
+      }
+      [data-platform="goals2027"] .g27-hero-bar-fill {
+        height: 100%;
+        border-radius: var(--radius-pill);
+        background: linear-gradient(90deg, #8BE6F3 0%, #FFFFFF 100%);
+        transition: width var(--dur-slow) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-hero-seg {
+        display: inline-flex;
+        gap: 0.2rem;
+        padding: 0.2rem;
+        border-radius: 11px;
+        background: rgba(0, 0, 0, 0.2);
+      }
+      [data-platform="goals2027"] .g27-hero-seg-btn {
+        padding: 0.28rem 0.68rem;
+        border-radius: 8px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.78);
+        transition: all var(--dur-fast) var(--ease-calm);
+      }
+      [data-platform="goals2027"] .g27-hero-seg-btn.active {
+        background: #FFFFFF;
+        color: #094651;
+        font-weight: 800;
+      }
+      [data-platform="goals2027"] .g27-hero-action-btn {
+        padding: 0.4rem 0.95rem;
+        border-radius: var(--radius-pill);
+        background: #FFFFFF;
+        color: #094651;
+        font-size: var(--text-xs);
+        font-weight: 800;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      }
+
+      /* Segmented Inline & Notes */
+      [data-platform="goals2027"] .g27-seg-inline {
+        display: inline-flex;
+        gap: 0.2rem;
+        padding: 0.2rem;
+        border-radius: 11px;
         background: var(--bg-surface-soft);
         border: 1px solid var(--border-subtle);
       }
-      [data-platform="goals2027"] .g27-task-row.is-priority { border-inline-start: 3px solid var(--accent-gold); }
-      [data-platform="goals2027"] .g27-task-row.done { opacity: 0.72; background: var(--status-success-soft); border-color: transparent; }
-      [data-platform="goals2027"] .g27-task-row.done .todo-check { background: var(--status-success); border-color: var(--status-success); color: #FFFFFF; }
-      [data-platform="goals2027"] .g27-task-row.done .todo-text { text-decoration: line-through; color: var(--text-muted); }
-      [data-platform="goals2027"] .g27-task-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.22rem; }
-      [data-platform="goals2027"] .g27-task-meta { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.7rem; color: var(--text-muted); }
+      [data-platform="goals2027"] .g27-seg-pill {
+        padding: 0.28rem 0.68rem;
+        border-radius: 8px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      [data-platform="goals2027"] .g27-seg-pill.active {
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font-weight: 700;
+        box-shadow: var(--shadow-xs);
+      }
+      [data-platform="goals2027"] .g27-why-note {
+        padding: 0.88rem 1.05rem;
+        border-radius: 16px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-inline-start: 3px solid var(--accent-primary);
+        font-size: var(--text-xs);
+        color: var(--text-secondary);
+        line-height: 1.7;
+      }
       [data-platform="goals2027"] .g27-mini-log-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 0.65rem;
-        padding: 0.55rem 0.75rem;
-        border-radius: var(--radius-sm);
+        padding: 0.6rem 0.15rem;
+        border-top: 1px solid var(--border-subtle);
+      }
+      [data-platform="goals2027"] .g27-mini-log-row:first-child { border-top: none; padding-top: 0.2rem; }
+
+      /* ====================================================================
+         8. Diary & Tracking Polish
+         ==================================================================== */
+      [data-platform="goals2027"] .g27-tag-sug {
+        padding: 0.18rem 0.58rem;
+        border-radius: var(--radius-pill);
         background: var(--bg-surface-soft);
         border: 1px solid var(--border-subtle);
+        color: var(--text-secondary);
+        font-size: 0.7rem;
+        font-weight: 600;
       }
-      [data-platform="goals2027"] .g27-split-bar { display: flex; height: 11px; border-radius: var(--radius-pill); overflow: hidden; background: var(--bg-surface-muted); gap: 2px; }
-      [data-platform="goals2027"] .g27-split-work { background: var(--accent-primary); height: 100%; transition: width var(--dur-slow) var(--ease-calm); }
+      [data-platform="goals2027"] .g27-tag-sug:hover { border-color: var(--accent-primary-border); color: var(--accent-primary); }
+      [data-platform="goals2027"] .g27-split-bar { display: flex; height: 8px; border-radius: var(--radius-pill); overflow: hidden; background: var(--bg-surface-muted); gap: 2px; }
+      [data-platform="goals2027"] .g27-split-work { background: linear-gradient(90deg, var(--accent-primary), #3CB9CC); height: 100%; transition: width var(--dur-slow) var(--ease-calm); }
       [data-platform="goals2027"] .g27-split-waste { background: var(--status-danger); height: 100%; transition: width var(--dur-slow) var(--ease-calm); }
-      [data-platform="goals2027"] .g27-log-item { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.8rem 0.95rem; box-shadow: var(--shadow-xs); }
-      [data-platform="goals2027"] .g27-log-item.kind-work { border-inline-start: 4px solid var(--accent-primary); }
-      [data-platform="goals2027"] .g27-log-item.kind-waste { border-inline-start: 4px solid var(--status-danger); }
-      [data-platform="goals2027"] .g27-log-item.kind-note { border-inline-start: 4px solid var(--status-info); }
-      [data-platform="goals2027"] .g27-rate-btn { font-size: 1.25rem; color: var(--border-strong); line-height: 1; padding: 0.1rem; }
+      [data-platform="goals2027"] .g27-log-item {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 18px;
+        padding: 0.92rem 1.05rem;
+        box-shadow: 0 2px 10px rgba(15, 28, 25, 0.03);
+      }
+      [data-platform="goals2027"] .g27-log-item.kind-work { border-inline-start: 3px solid var(--accent-primary); }
+      [data-platform="goals2027"] .g27-log-item.kind-waste { border-inline-start: 3px solid var(--status-danger); }
+      [data-platform="goals2027"] .g27-log-item.kind-note { border-inline-start: 3px solid var(--status-info); }
+      [data-platform="goals2027"] .g27-rate-btn { font-size: 1.2rem; color: var(--border-strong); line-height: 1; padding: 0.1rem; }
       [data-platform="goals2027"] .g27-rate-btn.active { color: var(--accent-gold); }
       [data-platform="goals2027"] .g27-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-      [data-platform="goals2027"] .g27-mcell { aspect-ratio: 1 / 1; max-height: 42px; border-radius: 10px; display: grid; place-items: center; font-size: 0.72rem; font-weight: 700; border: 1px solid var(--border-subtle); }
+      [data-platform="goals2027"] .g27-mcell { aspect-ratio: 1 / 1; max-height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 0.72rem; font-weight: 700; border: 1px solid var(--border-subtle); }
       [data-platform="goals2027"] .g27-mcell.m-empty { background: var(--bg-surface-soft); color: var(--text-muted); }
       [data-platform="goals2027"] .g27-mcell.m-won { background: var(--accent-primary); border-color: var(--accent-primary); color: #FAF8F3; }
       [data-platform="goals2027"] .g27-mcell.m-good { background: var(--accent-primary-soft); border-color: var(--accent-primary-border); color: var(--accent-primary); }
       [data-platform="goals2027"] .g27-mcell.m-mixed { background: var(--status-warning-soft); border-color: var(--accent-gold-border); color: var(--status-warning); }
       [data-platform="goals2027"] .g27-mcell.m-waste { background: var(--status-danger-soft); border-color: var(--status-danger-border); color: var(--status-danger); }
       [data-platform="goals2027"] .g27-mcell.is-today { box-shadow: 0 0 0 2px var(--accent-gold); }
-      [data-platform="goals2027"] .g27-14-chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); align-items: end; gap: 4px; height: 128px; padding-top: 0.5rem; }
+      [data-platform="goals2027"] .g27-14-chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); align-items: end; gap: 4px; height: 122px; padding-top: 0.5rem; }
       [data-platform="goals2027"] .g27-14-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
       [data-platform="goals2027"] .g27-14-bars { width: 100%; flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
-      [data-platform="goals2027"] .g27-14-bar { flex: 1; max-width: 10px; min-height: 3px; border-radius: 3px 3px 1px 1px; }
+      [data-platform="goals2027"] .g27-14-bar { flex: 1; max-width: 10px; min-height: 3px; border-radius: 4px 4px 1px 1px; }
       [data-platform="goals2027"] .g27-14-bar.work { background: var(--accent-primary); }
       [data-platform="goals2027"] .g27-14-bar.waste { background: var(--status-danger); opacity: 0.85; }
       [data-platform="goals2027"] .g27-14-bar.empty { background: var(--bg-surface-muted); }
@@ -4291,6 +5039,10 @@
       `;
     },
 
+    flushBeforeSync() {
+      flushPlanAutoSaveNow();
+    },
+
     mount(container, core) {
       _host = container;
       _core = core;
@@ -4299,11 +5051,13 @@
       _diaryDate = core.time.toLocalYMD();
       _diaryTagFilter = '';
       _goalsFiltersOpen = false;
-      _checkinDisplay = 'auto';
+      _checkinDisplay = 'minimized';
       _checkinStep = 'ask';
       _ciTags = [];
       _composerTags = [];
       _editingTodayTaskId = null;
+      _todayTaskOptsOpen = false;
+      _subgoalQuickMetaOpen = false;
       _subMode = null;
       _activeGoalId = null;
       _goalFormDraft = null;
